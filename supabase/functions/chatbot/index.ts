@@ -46,8 +46,10 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const { data: caller } = await supabase.from('profiles').select('activate').eq('id', userId).maybeSingle()
-  if (caller?.activate !== true) return jsonResponse({ ok: false, message: '답변 실패' }, 403)
+  const { data: caller } = await supabase.from('profiles').select('activate, role').eq('id', userId).maybeSingle()
+  // spmt, spmt_admin 은 SPMT 전용 계정이라 나이스엔테크 챗봇을 쓰지 못한다.
+  const spmtOnly = ['spmt', 'spmt_admin'].includes(String(caller?.role ?? ''))
+  if (caller?.activate !== true || spmtOnly) return jsonResponse({ ok: false, message: '답변 실패' }, 403)
   const stop = new AbortController()
   const abort = () => stop.abort()
   req.signal.addEventListener('abort', abort)

@@ -1,6 +1,8 @@
+import { SPMT_LABELS, SPMT_SCREEN_RULES } from './spmtGuide.ts'
 import { tableColumns } from './tableColumns.ts'
 
 const labels: Record<string, string> = {
+  ...SPMT_LABELS,
   attendance_annual_quota: '근태관리 연차 일수',
   attendance_logs: '근태관리 출퇴근',
   attendance_request_notifications: '근태 알림',
@@ -40,7 +42,6 @@ const labels: Record<string, string> = {
   process_issue_request_notifications: '공정 이슈 알림',
   process_issue_requests: '공정 이슈',
   product_list: '생산계획표',
-  product_list_daily_heads: '생산 일일 헤드',
   product_list_daily_process_heads: '생산 공정 일일 헤드',
   product_list_process_time_calcs: '공정 시간 계산',
   product_list_test: '생산계획 테스트',
@@ -83,7 +84,7 @@ function tableList(tables: string[]) {
 
 export function screenRules() {
   return `화면
-생산계획표, 검수리스트, 용접일정, 출하일정, 출하명세서, 입출고내역, 회사리스트, 근태관리, 메신저, 보고서, 외주 를 조회할 수 있다.
+생산계획표, 검수리스트, 용접일정, 출하일정, 출하명세서, 입출고내역, 회사리스트, 근태관리, 메신저, 보고서, 외주, SPMT 재고, SPMT 입출고, SPMT 거래처 를 조회할 수 있다.
 뭘 조회할 수 있는지 물으면 sql 은 빈 문자열이고 reply 에 이 화면 이름을 넣는다.
 직원 비밀번호, 푸시 토큰, 푸시 설정, 챗봇 대화는 조회할 수 없다. 그 질문이면 sql 은 빈 문자열이고 reply 는 조회할 수 없습니다.
 
@@ -92,6 +93,7 @@ export function screenRules() {
 - 헤드만, 홀만, 그루브만, 중량만 물으면 그 항목만 sum 한다.
 - sum 은 coalesce(sum(...), 0) 으로 쓴다. 많은 순, 상위 몇 개는 order by ... desc nulls last 로 정렬한다.
 - 몇 줄, 구역 몇 개, 리스트 몇 개라고 물을 때만 count 를 쓰고 결과는 구역이라고 부른다.
+- 설계부 도면 배포, 요일별 배포 헤드수, 배포율, 배포 비중은 product_list 다.
 - 검수 증지, 증지 수량, 검수 합계는 quality_list 의 "totalH" 를 sum 한다. 화면 증지는 a32 a40 a50 a65 m65 m80 m100 m125 m150 m200 이다.
 - 근태에서 연차 몇 번은 attendance_requests 다. user_name 으로 사람을 찾고 leave_type 이 연차, 반차(오전), 반차(오후) 인 신청 건수를 센다. 종류와 status 를 함께 말한다. 이번 달은 start_date 와 end_date 가 그 달과 겹치는 신청이다. status 가 반려인 것은 뺀다. 연차 잔여와 총일수는 attendance_annual_quota 의 total_days, used_days 와 employees 의 remaining_annual_leave_count 다.
 - 출퇴근은 attendance_logs 의 raw_name, work_date, clock_in, clock_out 이다.
@@ -105,7 +107,9 @@ export function screenRules() {
 - 대소문자가 섞인 컬럼은 큰따옴표로 감싼다.
 - 도면을 지우고 다시 올린 수는 도면 파일 이력이다. action 이 deleted 면 삭제, registered 면 등록이다. 같은 product_list_id 에서 deleted 보다 나중에 registered 가 있으면 재등록이다. 담당자는 생산계획표 name 이다. 이력과 생산계획표를 product_list_id = product_list.id 로 join 하고, 삭제 이력과 등록 이력도 product_list_id 가 같게 join 한다. 담당자별로 count 한다.
 - 매출은 보고서 주간 실적 sales_weekly_entries 의 sales_amount 를 target_month 기준으로 sum 한다. target_month 는 날짜다. 연도별은 extract(year from target_month) 로 묶는다.
-- 답과 생각에는 화면 이름만 쓴다.`
+- 답과 생각에는 화면 이름만 쓴다.
+
+${SPMT_SCREEN_RULES}`
 }
 
 export function screenGuide(tables: string[] = Object.keys(tableColumns)) {

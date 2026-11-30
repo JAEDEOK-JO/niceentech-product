@@ -6,6 +6,8 @@ export const PROFILE_ROLES = {
   user: '일반',
   worker: '작업자',
   vendor: '외주',
+  spmt: 'spmt',
+  spmtAdmin: 'spmt_admin',
 }
 
 export const PROFILE_ROLE_OPTIONS = Object.values(PROFILE_ROLES).filter(

@@ -37,7 +37,7 @@ import ChatbotPage from '@/pages/ChatbotPage.vue'
 import AttendanceRequestHistoryPage from '@/pages/AttendanceRequestHistoryPage.vue'
 import WorkerAppPage from '@/pages/WorkerAppPage.vue'
 import RewardPage from '@/pages/RewardPage.vue'
-import { isAdminRole, isDesignDepartment, isRootAdmin } from '@/utils/adminAccess'
+import { isAdminRole, isDesignDepartment, isRootAdmin, isSpmtOnlyRole } from '@/utils/adminAccess'
 import { canViewWorkerRewards } from '@/features/worker-management/rewardAccess'
 import { redirectForSessionRole } from '@/router/roleAccess'
 
@@ -327,6 +327,11 @@ router.beforeEach(async (to) => {
   if (isLoggedIn && userId) {
     const { data: row } = await supabase.from('profiles').select('role,department').eq('id', userId).maybeSingle()
     profile = row
+  }
+
+  if (isLoggedIn && isSpmtOnlyRole(profile?.role)) {
+    await supabase.auth.signOut()
+    return to.name === 'login' ? true : { name: 'login' }
   }
 
   if (isLoggedIn) {

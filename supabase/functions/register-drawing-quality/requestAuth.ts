@@ -22,8 +22,10 @@ export async function isActiveMember(supabase: SupabaseClient, req: Request) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('activate')
+    .select('activate, role')
     .eq('id', data.user.id)
     .maybeSingle()
-  return profile?.activate === true
+  // spmt, spmt_admin 은 SPMT 전용 계정이라 나이스엔테크 기능을 쓰지 못한다.
+  const spmtOnly = ['spmt', 'spmt_admin'].includes(String(profile?.role ?? ''))
+  return profile?.activate === true && !spmtOnly
 }

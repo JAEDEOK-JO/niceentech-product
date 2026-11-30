@@ -38,6 +38,14 @@ export const isForemanWorkMan = (value) => {
 
 export const isWorkerRole = (value) => normalizeRole(value) === normalizeRole(PROFILE_ROLES.worker)
 
+// spmt, spmt_admin 은 SPMT 전용 계정이라 나이스엔테크에 들어오지 못한다. DB is_active_member() 와 같은 기준이다.
+export const isSpmtOnlyRole = (value) => {
+  const normalized = normalizeRole(value)
+  return normalized === PROFILE_ROLES.spmt || normalized === PROFILE_ROLES.spmtAdmin
+}
+
+export const SPMT_ONLY_LOGIN_MESSAGE = '나이스엔테크를 사용할 수 없는 계정입니다.'
+
 export const isDesignDepartment = (value) => {
   const normalized = normalizeDepartment(value)
   if (!normalized) return false

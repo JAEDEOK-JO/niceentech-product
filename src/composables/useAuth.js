@@ -1,5 +1,6 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { supabase } from '@/lib/supabase'
+import { isSpmtOnlyRole, SPMT_ONLY_LOGIN_MESSAGE } from '@/utils/adminAccess'
 
 // 모듈 단위 플래그: 사용자가 명시적으로 로그아웃 버튼을 눌렀는지 여부
 // 다중 기기/탭 사용 시 토큰 갱신 실패로 발생하는 자동 SIGNED_OUT을 무시하기 위함
@@ -33,7 +34,17 @@ export function useAuth() {
 
     loading.value = true
     message.value = ''
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email, password })
+
+    if (!error && signedIn?.user) {
+      const { data: profile } = await supabase.from('profiles').select('role').eq('id', signedIn.user.id).maybeSingle()
+      if (isSpmtOnlyRole(profile?.role)) {
+        await logout()
+        loading.value = false
+        message.value = SPMT_ONLY_LOGIN_MESSAGE
+        return false
+      }
+    }
     loading.value = false
 
     if (error) {

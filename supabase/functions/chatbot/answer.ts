@@ -12,6 +12,7 @@ import { resolveConversation, saveConversation } from './conversation.ts'
 import { koreanReasoning } from './koreanReasoning.ts'
 import { completeJson, completeText } from './openai.ts'
 import { noteTables, pickTables } from './pickTables.ts'
+import { fitRows } from './resultRows.ts'
 import { phrasePrompt, planPrompt, seoulToday } from './schemaPrompt.ts'
 import { sampleLines, sampleSql } from './sampleColumnValues.ts'
 import { guardSql } from './sqlGuard.ts'
@@ -19,6 +20,8 @@ import { isWriteRequest } from './writeIntent.ts'
 
 const FAILURE = '조회에 실패했습니다.'
 const REFUSAL = '수행할 수 없습니다.'
+const PARTIAL = '<p><strong>결과가 많아 일부만 반영했습니다.</strong></p>'
+const MAX_ATTEMPTS = 3
 
 function stopped(signal?: AbortSignal) {
   return Boolean(signal?.aborted)
@@ -137,8 +140,17 @@ async function selectRows(
   let reason = FAILURE
   let looked = false
   let rejected = false
+  let cut: { sql: string; json: string; partial: boolean } | null = null
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  const phrase = async (result: { sql: string; json: string; partial: boolean }) => {
+    const phrased = await completeText(phrasePrompt(question, result), korean.delta, signal)
+    if (stopped(signal)) throw stopError()
+    notes.push(await korean.flush())
+    const text = phrased.text && result.partial ? `${PARTIAL}${phrased.text}` : phrased.text
+    return { text: clip(text, 3900) || FAILURE, reasoning: joinReasoning(notes) }
+  }
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (stopped(signal)) throw stopError()
     let planned: { sql: string; reply: string; reasoning: string; look: string; learn: unknown }
     try {
@@ -171,6 +183,7 @@ async function selectRows(
     }
 
     if (!planned.sql) {
+      if (cut) break
       if (!rejected) return { text: planned.reply || '질문을 확인해 주세요', reasoning: joinReasoning(notes) }
       return { text: reason, reasoning: joinReasoning(notes) }
     }
@@ -189,11 +202,14 @@ async function selectRows(
           console.error('chatbot learned note failed', saveError),
         )
       }
-      const rows = JSON.stringify(data ?? []).slice(0, 12000)
-      const phrased = await completeText(phrasePrompt(question, rows), korean.delta, signal)
-      if (stopped(signal)) throw stopError()
-      notes.push(await korean.flush())
-      return { text: clip(phrased.text, 3900) || FAILURE, reasoning: joinReasoning(notes) }
+      const result = { sql, ...fitRows(data) }
+      if (result.partial && !cut && attempt < MAX_ATTEMPTS - 1) {
+        cut = result
+        hint = `앞의 조회는 결과가 많아 일부만 돌아왔다. 앞 조회문: ${sql}
+합계, 평균, 개수, 비율, 묶음별 값을 묻는 질문이면 sum count avg 와 group by 로 묶어 40줄 아래가 되는 SELECT 하나로 다시 작성한다. 목록을 묻는 질문이면 필요한 항목만 골라 다시 작성한다. look은 비운다. reply는 비운다.`
+        continue
+      }
+      return await phrase(result)
     } catch (error) {
       if (stopped(signal)) throw stopError()
       console.error('chatbot query failed', error)
@@ -207,6 +223,7 @@ async function selectRows(
     }
   }
 
+  if (cut) return await phrase(cut)
   return { text: reason, reasoning: joinReasoning(notes) }
 }
 
