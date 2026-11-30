@@ -18,6 +18,16 @@ export async function setDrawingQuantityState(
     .eq('id', drawingPdfId)
 }
 
+async function countPlanPdfs(supabase: SupabaseClient, productListId: number) {
+  const response = await supabase
+    .from('drawing_pdf')
+    .select('id', { count: 'exact', head: true })
+    .eq('product_list_id', productListId)
+    .ilike('name', '%.pdf')
+  if (response.error) throw new Error(response.error.message)
+  return response.count ?? 0
+}
+
 async function insertForPlan(supabase: SupabaseClient, run: QuantityRun, counts: Record<string, number>) {
   const plan = await supabase
     .from('product_list')
@@ -26,13 +36,16 @@ async function insertForPlan(supabase: SupabaseClient, run: QuantityRun, counts:
     .maybeSingle()
   if (plan.error || !plan.data) throw new Error('plan_missing')
 
+  const pdfCount = await countPlanPdfs(supabase, Number(run.product_list_id))
+  const initial = String(plan.data.initial ?? '')
+
   return await insertQualityList(
     supabase,
     {
       company: String(plan.data.company ?? '').trim(),
       place: String(plan.data.place ?? ''),
       area: String(plan.data.area ?? ''),
-      initial: String(plan.data.initial ?? ''),
+      initial: pdfCount > 1 ? `${initial.trim()} (${pdfCount})` : initial,
       testDate: String(plan.data.test_date ?? '').trim(),
       companyId: plan.data.company_info == null ? null : Number(plan.data.company_info),
     },

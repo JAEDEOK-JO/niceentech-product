@@ -18,15 +18,20 @@ export async function hasQualityList(supabase: SupabaseClient, row: PlanMatch) {
 
   let query = supabase
     .from('quality_list')
-    .select('id')
+    .select('initial')
     .eq('test_date', testDate)
     .eq('company', company)
     .eq('place', place)
-    .eq('initial', initial)
-    .limit(1)
   query = area ? query.eq('area', area) : query.or('area.is.null,area.eq.')
 
   const { data, error } = await query
   if (error) throw new Error(error.message)
-  return (data?.length ?? 0) > 0
+  return (data ?? []).some((item) => {
+    const saved = String(item.initial ?? '').trim()
+    return saved === initial || baseInitial(saved) === initial
+  })
+}
+
+function baseInitial(value: unknown) {
+  return String(value ?? '').trim().replace(/\s*\(\d+\)$/, '')
 }
