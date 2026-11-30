@@ -102,6 +102,46 @@ const goTo = (target) => {
   router.push(target)
 }
 
+const scrollNavByWheel = (event) => {
+  const nav = event.currentTarget
+  if (event.ctrlKey || nav.scrollWidth <= nav.clientWidth) return
+  if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+  event.preventDefault()
+  nav.scrollLeft += event.deltaY
+}
+
+let navDrag = null
+let navDragged = false
+
+const startNavDrag = (event) => {
+  navDragged = false
+  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  navDrag = { x: event.clientX, left: event.currentTarget.scrollLeft }
+}
+
+const moveNavDrag = (event) => {
+  if (!navDrag) return
+  if (!(event.buttons & 1)) {
+    navDrag = null
+    return
+  }
+  const distance = event.clientX - navDrag.x
+  if (!navDragged && Math.abs(distance) < 5) return
+  navDragged = true
+  event.currentTarget.setPointerCapture(event.pointerId)
+  event.currentTarget.scrollLeft = navDrag.left - distance
+}
+
+const endNavDrag = () => {
+  navDrag = null
+}
+
+const blockClickAfterDrag = (event) => {
+  if (!navDragged) return
+  navDragged = false
+  event.stopPropagation()
+}
+
 const goMyPage = () => {
   mobileMenuOpen.value = false
   router.push({ name: 'mypage' })
@@ -144,7 +184,15 @@ watch(rewardSearchOpen, async (open) => {
           NICEENTECH
         </button>
 
-        <nav class="hidden min-w-0 items-center gap-2 xl:flex">
+        <nav
+          class="header-nav hidden min-w-0 select-none items-center gap-2 overflow-x-auto xl:flex"
+          @wheel="scrollNavByWheel"
+          @pointerdown="startNavDrag"
+          @pointermove="moveNavDrag"
+          @pointerup="endNavDrag"
+          @pointercancel="endNavDrag"
+          @click.capture="blockClickAfterDrag"
+        >
           <button
             v-for="item in navItems"
             :key="item.key"
@@ -285,6 +333,14 @@ watch(rewardSearchOpen, async (open) => {
   header {
     display: none !important;
   }
+}
+
+.header-nav {
+  scrollbar-width: none;
+}
+
+.header-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .mobile-nav-fade-enter-active,
