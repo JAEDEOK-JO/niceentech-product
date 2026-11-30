@@ -11,6 +11,7 @@ import { rewardRanks } from './rewardRanks'
 import { rewardStats } from './rewardStats'
 import { deleteOwnRewardReport } from './rewardOwner.service'
 import { fetchRewardFeed } from './reward.service'
+import { fetchMyRewardPayments, rewardPaymentState, rewardPaymentStateClass } from './rewardPayment'
 import WorkerRewardRegisterView from './WorkerRewardRegisterView.vue'
 
 const props = defineProps({
@@ -47,12 +48,34 @@ const visibleItems = computed(() =>
 const myItems = computed(() => visibleItems.value.filter((item) => item.user_id === props.userId))
 const myStats = computed(() => rewardStats(myItems.value))
 const ranks = computed(() => rewardRanks(visibleItems.value))
+const payments = ref([])
+
+const myPayment = computed(() => {
+  const target = new Date()
+  target.setDate(1)
+  target.setMonth(target.getMonth() + monthOffset.value)
+  const key = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-01`
+  const record = payments.value.find((row) => row.reward_month === key)
+  const paidAmount = record ? Number(record.amount || 0) : null
+  const state = rewardPaymentState(myStats.value.amount, paidAmount)
+  if (state === '-') return null
+  return { paidAmount, paidAt: record?.paid_at ?? null, state, stateClass: rewardPaymentStateClass(state) }
+})
+
+async function loadPayments() {
+  try {
+    payments.value = await fetchMyRewardPayments(props.userId)
+  } catch {
+    payments.value = []
+  }
+}
 
 async function load() {
   loading.value = true
   loadFailed.value = false
   try {
-    items.value = await fetchRewardFeed()
+    const [feed] = await Promise.all([fetchRewardFeed(), loadPayments()])
+    items.value = feed
   } catch {
     items.value = []
     loadFailed.value = true
@@ -134,7 +157,7 @@ onMounted(load)
       />
     </template>
     <template v-else>
-      <RewardMyCard :name="name" :department="department" :month="monthShort" :stats="myStats" />
+      <RewardMyCard :name="name" :department="department" :month="monthShort" :stats="myStats" :payment="myPayment" />
       <RewardFeedList
         title="내 등록 내역"
         :items="myItems"
