@@ -6,7 +6,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useProfile } from '@/composables/useProfile'
 import { useProductionPlan } from '@/composables/useProductionPlan'
 import { canManageWeldingSchedule } from '@/features/welding-schedule/utils/weldingSchedulePermission'
-import { isAdminRole, isDesignDepartment, normalizeDepartment } from '@/utils/adminAccess'
+import { isAdminRole, isDesignDepartment } from '@/utils/adminAccess'
 import { supabase } from '@/lib/supabase'
 import { syncInventoryWorkMemo } from '@/features/inventory/work-status'
 
@@ -38,7 +38,6 @@ const {
 
 const canManageWeldingSchedulePermission = computed(() => canManageWeldingSchedule(profile.value))
 
-const isOperationsDepartment = (value) => normalizeDepartment(value).includes(normalizeDepartment('공무'))
 const formatKoreanDate = (value) => {
   const raw = String(value ?? '').trim()
   const matched = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -407,7 +406,6 @@ const handleCellAction = async ({ row, columnKey, reset = false }) => {
   }
 
   if (columnKey === 'design_distributed') {
-    if (!isAdminRole(profile.value?.role) && !isOperationsDepartment(profile.value?.department)) return
     await updatePlanRowFields({
       rowId: row.id,
       updates: { ahn: !Boolean(row.ahn) },
@@ -565,8 +563,6 @@ watch(
     :grouped-rows="groupedRows"
     :sort-key="sortKey"
     :sort-dir="sortDir"
-    :current-work-man="profile?.work_man || ''"
-    :current-role="profile?.role || ''"
     :can-manage-welding-schedule="canManageWeldingSchedulePermission"
     :can-edit-calculation="isAdminRole(profile?.role) || isDesignDepartment(profile?.department)"
     @toggle-plan-sort="togglePlanSort"

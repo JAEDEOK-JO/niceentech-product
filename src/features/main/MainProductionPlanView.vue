@@ -7,13 +7,13 @@ import MainProductionPlanGroupTable from '@/features/main/MainProductionPlanGrou
 import PrintSettingsDialog from '@/features/printing/PrintSettingsDialog.vue'
 import { printCurrentPage } from '@/features/printing/pagePrint'
 import { useDialog } from '@/composables/useDialog'
-import { isForemanWorkMan, isProductionAdmin } from '@/utils/adminAccess'
 import { WELDING_INSPECTORS, getWeldingInspectorClass } from '@/utils/productionStatus'
 import MakerDialog from '@/features/main/maker/MakerDialog.vue'
 import { serializeMaker } from '@/features/main/maker/makerOptions'
 import { WELDING_SCHEDULE_PERMISSION_ERROR } from '@/features/welding-schedule/utils/weldingSchedulePermission'
 import ProductionCalculationDialog from '@/features/main/calculation/ProductionCalculationDialog.vue'
 import ProductionPlanLegendDialog from '@/features/main/ProductionPlanLegendDialog.vue'
+import ProductionPlanClickHistoryDialog from '@/features/main/click-history/ProductionPlanClickHistoryDialog.vue'
 import { vVirtualKeyboard } from '@/features/virtual-keyboard/directives/vVirtualKeyboard'
 import { scheduleDrawingQualityCheck } from '@/features/main/drawing-quality/drawingQualityCheck'
 import { restoreDrawingQualityStatuses } from '@/features/main/drawing-quality/drawingQualityRestore'
@@ -38,8 +38,6 @@ const props = defineProps({
   groupedRows: { type: Array, default: () => [] },
   sortKey: { type: String, default: 'company' },
   sortDir: { type: String, default: 'asc' },
-  currentWorkMan: { type: String, default: '' },
-  currentRole: { type: String, default: '' },
   canManageWeldingSchedule: { type: Boolean, default: false },
   canEditCalculation: { type: Boolean, default: false },
 })
@@ -142,25 +140,6 @@ const canToggleNasaStatus = (row) => {
   const status = getNasaStatus(row)
   return !status || status === '없음' || status === '작업전' || status === '작업중'
 }
-const canControlAllProcessWork = () => (
-  isProductionAdmin(props.currentRole) || isForemanWorkMan(props.currentWorkMan)
-)
-const canControlNasaWork = () => {
-  const workMan = String(props.currentWorkMan ?? '').trim()
-  return workMan === '무용접' || workMan === '나사' || canControlAllProcessWork()
-}
-const canControlProductionWork = () => {
-  const workMan = String(props.currentWorkMan ?? '').trim()
-  return ['생산', '마킹1', '마킹2', '레이저1', '티&면치'].includes(workMan) || canControlAllProcessWork()
-}
-const canControlMainWork = () => {
-  const workMan = String(props.currentWorkMan ?? '').trim()
-  return workMan === '메인' || workMan === '레이저2' || canControlAllProcessWork()
-}
-const canControlWeldingWork = () => {
-  const workMan = String(props.currentWorkMan ?? '').trim()
-  return workMan === '용접반' || workMan === '용접' || WELDING_INSPECTORS.includes(workMan) || canControlAllProcessWork()
-}
 const canToggleWorkerStatus = (value) => {
   const status = String(value ?? '').trim()
   return !status || status === '없음' || status === '작업전' || status === '작업중'
@@ -196,6 +175,7 @@ const formatDrawingDate = (value) => {
 }
 
 const isLegendDialogOpen = ref(false)
+const isClickHistoryOpen = ref(false)
 const quantityLogOpen = ref(false)
 const quantityLogDate = computed(() => productionTestDate(props.selectedTuesdayIso))
 
@@ -549,10 +529,6 @@ const handleCellClick = ({ row, columnKey }) => {
       isShipmentConfirmOpen.value = true
       return
     }
-    if (!canControlWeldingWork()) {
-      showSnackbar('용접반만 작업할 수 있습니다.')
-      return
-    }
     const weldingStatus = String(row.welding_status ?? '').trim()
     const isInitial = !weldingStatus || weldingStatus === '없음' || weldingStatus === '작업전'
     if (isInitial) {
@@ -570,10 +546,6 @@ const handleCellClick = ({ row, columnKey }) => {
       return
     }
     if (canToggleNasaStatus(row)) {
-      if (!canControlNasaWork()) {
-        showSnackbar('무용접만 작업할 수 있습니다.')
-        return
-      }
       emit('cell-action', { row, columnKey })
       return
     }
@@ -594,10 +566,6 @@ const handleCellClick = ({ row, columnKey }) => {
       return
     }
     if (canToggleWorkerStatus(row?.worker_t)) {
-      if (!canControlProductionWork()) {
-        showSnackbar('생산 작업자만 작업할 수 있습니다.')
-        return
-      }
       emit('cell-action', { row, columnKey })
       return
     }
@@ -618,10 +586,6 @@ const handleCellClick = ({ row, columnKey }) => {
       return
     }
     if (canToggleWorkerStatus(row?.worker_main)) {
-      if (!canControlMainWork()) {
-        showSnackbar('메인 작업자만 작업할 수 있습니다.')
-        return
-      }
       emit('cell-action', { row, columnKey })
       return
     }
@@ -643,34 +607,18 @@ const handleCellLongPress = ({ row, columnKey }) => {
     return
   }
   if (columnKey === 'worker_t') {
-    if (!canControlProductionWork()) {
-      showSnackbar('생산 작업자만 작업할 수 있습니다.')
-      return
-    }
     emit('cell-action', { row, columnKey, reset: true })
     return
   }
   if (columnKey === 'worker_main') {
-    if (!canControlMainWork()) {
-      showSnackbar('메인 작업자만 작업할 수 있습니다.')
-      return
-    }
     emit('cell-action', { row, columnKey, reset: true })
     return
   }
   if (columnKey === 'worker_welding') {
-    if (!canControlWeldingWork()) {
-      showSnackbar('용접반만 작업할 수 있습니다.')
-      return
-    }
     emit('welding-long-press', row)
     return
   }
   if (columnKey === 'worker_nasa') {
-    if (!canControlNasaWork()) {
-      showSnackbar('무용접만 작업할 수 있습니다.')
-      return
-    }
     emit('nasa-long-press', row)
   }
 }
@@ -953,9 +901,14 @@ const selectDrawingFile = (file) => {
             <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:gap-3">
               <div class="flex items-center justify-between gap-2 xl:justify-start xl:gap-3">
                 <h1 class="min-w-0 truncate text-lg font-extrabold text-slate-900 md:text-xl">{{ pageTitle }}</h1>
-                <Button class="print-hide h-8 shrink-0 px-3 text-xs md:text-sm" variant="outline" @click="isLegendDialogOpen = true">
-                  색상정보
-                </Button>
+                <div class="print-hide flex shrink-0 items-center gap-2">
+                  <Button class="h-8 shrink-0 px-3 text-xs md:text-sm" variant="outline" @click="isLegendDialogOpen = true">
+                    색상정보
+                  </Button>
+                  <Button class="h-8 shrink-0 bg-orange-600 px-3 text-xs font-bold text-white hover:bg-orange-700 md:text-sm" @click="isClickHistoryOpen = true">
+                    히스토리
+                  </Button>
+                </div>
               </div>
               <div class="print-hide hidden shrink-0 md:block">
                 <DrawingQuantityStatusList :items="drawingQualityStatuses" @open="quantityLogOpen = true" />
@@ -1556,6 +1509,7 @@ const selectDrawingFile = (file) => {
       @print="printProductionPlan"
     />
     <ProductionPlanLegendDialog class="print-hide" :open="isLegendDialogOpen" @close="isLegendDialogOpen = false" />
+    <ProductionPlanClickHistoryDialog class="print-hide" :open="isClickHistoryOpen" :test-date="quantityLogDate" @close="isClickHistoryOpen = false" />
     <DrawingQuantityLogDialog class="print-hide" :open="quantityLogOpen" :test-date="quantityLogDate" @close="quantityLogOpen = false" />
   </section>
 </template>
