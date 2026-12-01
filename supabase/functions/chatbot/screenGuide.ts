@@ -69,12 +69,6 @@ export function screenLabel(table: string) {
   return labels[table] ?? ''
 }
 
-export function tableCatalog() {
-  return Object.keys(tableColumns)
-    .map((name) => `${name}: ${labels[name] ?? name}`)
-    .join('\n')
-}
-
 function tableList(tables: string[]) {
   return tables
     .filter((name) => tableColumns[name])
@@ -85,8 +79,8 @@ function tableList(tables: string[]) {
 export function screenRules() {
   return `화면
 생산계획표, 검수리스트, 용접일정, 출하일정, 출하명세서, 입출고내역, 회사리스트, 근태관리, 메신저, 보고서, 외주, SPMT 재고, SPMT 입출고, SPMT 거래처 를 조회할 수 있다.
-뭘 조회할 수 있는지 물으면 sql 은 빈 문자열이고 reply 에 이 화면 이름을 넣는다.
-직원 비밀번호, 푸시 토큰, 푸시 설정, 챗봇 대화는 조회할 수 없다. 그 질문이면 sql 은 빈 문자열이고 reply 는 조회할 수 없습니다.
+뭘 조회할 수 있는지 물으면 도구 없이 이 화면 이름으로 답한다.
+직원 비밀번호, 푸시 토큰, 푸시 설정, 챗봇 대화는 조회할 수 없다. 그 질문이면 도구 없이 <p>조회할 수 없습니다.</p> 만 답한다.
 
 건수를 세는 기준
 - 생산계획 전체 건수, 생산계획표 전체, 전체 몇 건은 줄 수가 아니다. hold 가 참이 아닌 product_list 의 head, hole, groove 를 각각 sum 해서 헤드, 홀, 그루브로 답한다. count 로 줄 수를 건수라고 답하지 않는다.
@@ -107,6 +101,8 @@ export function screenRules() {
 - 대소문자가 섞인 컬럼은 큰따옴표로 감싼다.
 - 도면을 지우고 다시 올린 수는 도면 파일 이력이다. action 이 deleted 면 삭제, registered 면 등록이다. 같은 product_list_id 에서 deleted 보다 나중에 registered 가 있으면 재등록이다. 담당자는 생산계획표 name 이다. 이력과 생산계획표를 product_list_id = product_list.id 로 join 하고, 삭제 이력과 등록 이력도 product_list_id 가 같게 join 한다. 담당자별로 count 한다.
 - 매출은 보고서 주간 실적 sales_weekly_entries 의 sales_amount 를 target_month 기준으로 sum 한다. target_month 는 날짜다. 연도별은 extract(year from target_month) 로 묶는다.
+- 목표 매출은 저장된 자료가 없다. 가르친 기준에 있는 목표를 쓴다. 실적을 목표라고 말하지 않는다.
+- 평균 헤드수처럼 기간 평균을 물으면 구역 한 줄의 avg(head) 가 아니다. 월 평균은 coalesce(sum(head),0) / count(distinct left(test_date, 9)) 이고 합계와 달 수를 함께 조회한다. 오늘이 속한 달보다 뒤의 달은 뺀다. 구역당 평균은 사용자가 구역당이라고 할 때만 쓴다.
 - 답과 생각에는 화면 이름만 쓴다.
 
 ${SPMT_SCREEN_RULES}`

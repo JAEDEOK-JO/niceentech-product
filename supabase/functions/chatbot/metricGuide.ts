@@ -28,5 +28,5 @@ export function metricGuide(today: string) {
   ${deployTimingSql(year, today)}
 - 월별 생산계획 헤드수는 test_date 의 달로 묶고 hold 가 참인 것은 뺀다.
   ${monthlyHeadSql(year)}
-- 위 조회문은 예시다. 질문의 기간에 맞게 날짜와 연도를 바꾼다. 이 예시를 쓸 때 test_date 는 look 없이 쓴다.`
+- 위 조회문은 예시다. 질문의 기간에 맞게 날짜와 연도를 바꾼다. 이 예시를 쓸 때 test_date 는 look_values 없이 쓴다.`
 }

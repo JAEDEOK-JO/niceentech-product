@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useProfile } from '@/composables/useProfile'
-import ChatbotNotesPanel from '@/features/settings/components/ChatbotNotesPanel.vue'
+import ChatbotMemoryPanel from '@/features/chatbot/ChatbotMemoryPanel.vue'
 import UserCapabilitySettingsPanel from '@/features/settings/components/UserCapabilitySettingsPanel.vue'
 import EmployeeAccountRegisterPanel from '@/features/settings/components/EmployeeAccountRegisterPanel.vue'
 import EmployeeOptionSettingsPanel from '@/features/settings/components/EmployeeOptionSettingsPanel.vue'
@@ -258,9 +258,13 @@ const handleVirtualKeyboardToggle = async (event) => {
           v-else-if="isSuperAdmin && activePanel === 'user-capabilities'"
         />
 
-        <ChatbotNotesPanel
-          v-else-if="isSuperAdmin && activePanel === 'chatbot-notes'"
-        />
+        <div v-else-if="isSuperAdmin && activePanel === 'chatbot-notes'" class="grid gap-5">
+          <div class="border-b border-slate-200 pb-4">
+            <p class="text-sm font-bold text-slate-500">챗봇</p>
+            <h1 class="mt-1 text-2xl font-extrabold text-slate-900">챗봇 메모</h1>
+          </div>
+          <ChatbotMemoryPanel editable :user-id="session?.user?.id ?? ''" />
+        </div>
 
         <AdminNoticePanel v-else-if="canWriteNotice && activePanel === 'notices'" />
 

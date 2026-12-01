@@ -1,6 +1,9 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import { useProfile } from '@/composables/useProfile'
 import ChatbotComposer from '@/features/chatbot/ChatbotComposer.vue'
+import ChatbotMemoryDialog from '@/features/chatbot/ChatbotMemoryDialog.vue'
 import ChatbotSidebar from '@/features/chatbot/ChatbotSidebar.vue'
 import ChatbotThread from '@/features/chatbot/ChatbotThread.vue'
 import {
@@ -20,10 +23,22 @@ import {
   sendChatbot,
   stopChatbot,
 } from '@/features/chatbot/chatbotSession'
+import { isSuperAdmin } from '@/utils/adminAccess'
+
+const { session } = useAuth()
+const { profile } = useProfile(session)
 
 const draft = ref('')
 const listEl = ref(null)
 const drawerOpen = ref(false)
+const memoryOpen = ref(false)
+const canEditMemory = computed(() => isSuperAdmin(profile.value?.role))
+const userId = computed(() => session.value?.user?.id ?? '')
+
+function openMemory() {
+  drawerOpen.value = false
+  memoryOpen.value = true
+}
 
 const showsSending = computed(() => chatbotSending.value && chatbotSendingId.value === chatbotActiveId.value)
 const activeTitle = computed(() => {
@@ -82,6 +97,7 @@ onMounted(() => {
         @select="select"
         @create="create"
         @remove="remove"
+        @memory="openMemory"
       />
     </div>
     <div v-if="drawerOpen" class="fixed inset-0 z-40 flex md:hidden">
@@ -92,6 +108,7 @@ onMounted(() => {
         @select="select"
         @create="create"
         @remove="remove"
+        @memory="openMemory"
       />
       <button class="flex-1 bg-slate-900/30" type="button" aria-label="닫기" @click="drawerOpen = false" />
     </div>
@@ -129,5 +146,11 @@ onMounted(() => {
         />
       </div>
     </section>
+    <ChatbotMemoryDialog
+      v-if="memoryOpen"
+      :editable="canEditMemory"
+      :user-id="userId"
+      @close="memoryOpen = false"
+    />
   </main>
 </template>

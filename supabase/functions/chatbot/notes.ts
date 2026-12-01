@@ -11,9 +11,8 @@ export type ChatbotNote = {
   hit_count: number
 }
 
-export type LearnedNote = { topic: string; note: string; keywords: string[] }
-
 const NOTE_LIMIT = 8
+const RULE_LIMIT = 60
 const MIN_SCORE = 1
 
 function clip(value: string, max: number) {
@@ -43,6 +42,7 @@ export async function findNotes(supabase: SupabaseClient, texts: string[]) {
   const { data, error } = await supabase
     .from('chatbot_notes')
     .select('id, kind, topic, note, keywords, hit_count')
+    .neq('kind', 'rule')
     .order('updated_at', { ascending: false })
     .limit(500)
   if (error) throw error
@@ -54,11 +54,6 @@ export async function findNotes(supabase: SupabaseClient, texts: string[]) {
     .sort((left, right) => right.score - left.score || right.note.hit_count - left.note.hit_count)
     .slice(0, NOTE_LIMIT)
     .map(({ note }) => note)
-}
-
-export function notesText(notes: ChatbotNote[]) {
-  if (!notes.length) return ''
-  return notes.map((note) => `- [${note.topic}] ${note.note}`).join('\n')
 }
 
 export async function markNotesUsed(supabase: SupabaseClient, notes: ChatbotNote[]) {
@@ -104,30 +99,44 @@ export async function saveValueNote(supabase: SupabaseClient, look: string, line
   if (insertError && insertError.code !== '23505') throw insertError
 }
 
-export function readLearned(values: unknown): LearnedNote[] {
-  if (!Array.isArray(values)) return []
-  return values
-    .map((value) => {
-      const item = (value ?? {}) as Record<string, unknown>
-      return {
-        topic: clip(String(item.topic ?? ''), 120),
-        note: clip(String(item.note ?? ''), 600),
-        keywords: cleanKeywords(item.keywords),
-      }
-    })
-    .filter((item) => item.topic && item.note)
-    .slice(0, 3)
+// 사용자가 가르친 업무 기준. 질문과 상관없이 늘 함께 넘긴다.
+export async function ruleNotes(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from('chatbot_notes')
+    .select('id, kind, topic, note, keywords, hit_count')
+    .eq('kind', 'rule')
+    .order('updated_at', { ascending: false })
+    .limit(RULE_LIMIT)
+  if (error) throw error
+  return (data ?? []) as ChatbotNote[]
 }
 
-export async function saveLearnedNotes(supabase: SupabaseClient, items: LearnedNote[], question: string) {
-  for (const item of items) {
-    const { error } = await supabase.from('chatbot_notes').insert({
-      kind: 'learned',
-      topic: item.topic,
-      note: item.note,
-      keywords: item.keywords,
-      source_question: clip(question, 500),
-    })
-    if (error && error.code !== '23505') throw error
+export async function saveRule(
+  supabase: SupabaseClient,
+  input: { topic: string; note: string; keywords: unknown[]; question: string; userId: string },
+) {
+  const topic = clip(input.topic, 120)
+  const note = clip(input.note, 600)
+  if (!topic || !note) return null
+  const row = {
+    note,
+    keywords: cleanKeywords(input.keywords),
+    source_question: clip(input.question, 500),
+    created_by: input.userId,
+    updated_at: new Date().toISOString(),
   }
+
+  const { data, error } = await supabase
+    .from('chatbot_notes')
+    .select('id')
+    .eq('kind', 'rule')
+    .eq('topic', topic)
+    .maybeSingle()
+  if (error) throw error
+
+  const saved = data?.id
+    ? await supabase.from('chatbot_notes').update(row).eq('id', data.id)
+    : await supabase.from('chatbot_notes').insert({ kind: 'rule', topic, ...row })
+  if (saved.error) throw saved.error
+  return { topic, note }
 }

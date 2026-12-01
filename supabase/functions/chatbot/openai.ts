@@ -1,9 +1,8 @@
 import { readOutputText, readReasoning, readResponseStream } from './readResponseStream.ts'
 
 const RESPONSES_URL = 'https://api.openai.com/v1/responses'
-const MODEL = 'gpt-6.1-terra'
-const PLAN_EFFORT = 'medium'
-const PHRASE_EFFORT = 'low'
+const MODEL = 'gpt-6.2-sol'
+const AGENT_EFFORT = 'medium'
 
 type CallOptions = {
   effort: string
@@ -11,6 +10,8 @@ type CallOptions = {
   signal?: AbortSignal
   onReasoning?: (delta: string) => void
 }
+
+export type ResponseItem = Record<string, unknown>
 
 function apiKey() {
   const key = (Deno.env.get('OPENAI_CHATBOT_API_KEY') ?? '').trim()
@@ -26,12 +27,11 @@ function requestBody(body: Record<string, unknown>, stream: boolean, options: Ca
     max_output_tokens: 64_000,
     ...body,
     stream,
-    ...(summary ? { include: ['reasoning.summary_text'] } : {}),
     reasoning: summary ? { effort: options.effort, summary: 'detailed' } : { effort: options.effort },
   }
 }
 
-function requestSignal(signal, ms) {
+function requestSignal(signal: AbortSignal | undefined, ms: number) {
   const timeout = AbortSignal.timeout(ms)
   if (!signal) return timeout
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, timeout])
@@ -62,14 +62,7 @@ async function postResponse(payload: Record<string, unknown>, signal?: AbortSign
 
 async function complete(body: Record<string, unknown>, options: CallOptions) {
   const { signal, onReasoning } = options
-  let response = await postResponse(requestBody(body, true, options), signal)
-  if (response.status === 400) {
-    const detail = await response.text().catch(() => '')
-    if (!detail.includes('summary_text') && !detail.includes('include')) {
-      throw new Error(`openai_400:${detail.slice(0, 180)}`)
-    }
-    response = await postResponse({ ...requestBody(body, false, options), include: undefined }, signal)
-  }
+  const response = await postResponse(requestBody(body, true, options), signal)
 
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
@@ -79,73 +72,38 @@ async function complete(body: Record<string, unknown>, options: CallOptions) {
   const streamed = response.headers.get('content-type')?.includes('text/event-stream')
   if (!streamed) {
     const payload = (await response.json()) as Record<string, unknown>
-    const text = readOutputText(payload)
     const reasoning = readReasoning(payload)
-    if (!text) throw new Error('openai_empty')
     if (reasoning) onReasoning?.(reasoning)
-    return { text, reasoning }
+    return {
+      text: readOutputText(payload),
+      reasoning,
+      output: (Array.isArray(payload.output) ? payload.output : []) as ResponseItem[],
+    }
   }
 
   if (!response.body) throw new Error('openai_empty')
   const result = await readResponseStream(response.body, onReasoning)
-  if (!result.text) throw new Error('openai_empty')
-  return result
+  return { ...result, output: result.output as ResponseItem[] }
 }
 
-export async function completeSchema(
-  prompt: string,
-  name: string,
-  schema: Record<string, unknown>,
-  options: CallOptions,
+// 분석가 한 단계. 도구 호출이 있으면 output 에 function_call 이 담겨 돌아온다.
+export async function respond(
+  instructions: string,
+  input: ResponseItem[],
+  tools: Record<string, unknown>[],
+  options: { final?: boolean; signal?: AbortSignal; onReasoning?: (delta: string) => void },
 ) {
-  const result = await complete({
-    input: [{ role: 'user', content: prompt }],
-    text: { format: { type: 'json_schema', name, strict: true, schema } },
-  }, options)
-  return { value: JSON.parse(result.text) as Record<string, unknown>, reasoning: result.reasoning }
-}
-
-const PLAN_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    sql: { type: 'string' },
-    reply: { type: 'string' },
-    look: { type: 'string' },
-    learn: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          topic: { type: 'string' },
-          note: { type: 'string' },
-          keywords: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['topic', 'note', 'keywords'],
-      },
+  return complete(
+    {
+      instructions,
+      input,
+      tools,
+      tool_choice: options.final ? 'none' : 'auto',
+      parallel_tool_calls: true,
+      include: ['reasoning.encrypted_content'],
     },
-  },
-  required: ['sql', 'reply', 'look', 'learn'],
-}
-
-export async function completeJson(prompt: string, onReasoning?: (delta: string) => void, signal?: AbortSignal) {
-  const { value, reasoning } = await completeSchema(prompt, 'chatbot_plan', PLAN_SCHEMA, {
-    effort: PLAN_EFFORT,
-    signal,
-    onReasoning,
-  })
-  return {
-    sql: String(value.sql ?? '').trim(),
-    reply: String(value.reply ?? '').trim(),
-    look: String(value.look ?? '').trim(),
-    learn: value.learn,
-    reasoning,
-  }
-}
-
-export async function completeText(prompt: string, onReasoning?: (delta: string) => void, signal?: AbortSignal) {
-  return complete({ input: [{ role: 'user', content: prompt }] }, { effort: PHRASE_EFFORT, signal, onReasoning })
+    { effort: AGENT_EFFORT, signal: options.signal, onReasoning: options.onReasoning },
+  )
 }
 
 export async function translateToKorean(text: string, signal?: AbortSignal) {
@@ -157,5 +115,6 @@ ${text}`
     summary: false,
     signal,
   })
+  if (!result.text) throw new Error('openai_empty')
   return result.text
 }

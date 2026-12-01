@@ -26,6 +26,8 @@ export function readReasoning(payload: Record<string, unknown>) {
   return texts.join('\n\n').trim()
 }
 
+type StreamState = { text: string; reasoning: string; live: string; output: unknown[] }
+
 function emitReasoning(
   state: { reasoning: string; live: string },
   delta: string,
@@ -39,7 +41,7 @@ function emitReasoning(
 
 function applyEvent(
   event: Record<string, unknown>,
-  state: { text: string; reasoning: string; live: string },
+  state: StreamState,
   onReasoning?: (delta: string) => void,
 ) {
   const type = String(event.type ?? '')
@@ -76,6 +78,7 @@ function applyEvent(
   }
   if (type === 'response.completed' || type === 'response.incomplete') {
     const response = (event.response ?? {}) as Record<string, unknown>
+    if (Array.isArray(response.output)) state.output = response.output
     const fullText = readOutputText(response)
     const fullReasoning = readReasoning(response)
     if (fullText) state.text = fullText
@@ -90,7 +93,7 @@ function applyEvent(
 
 function consumeSseBlock(
   block: string,
-  state: { text: string; reasoning: string; live: string },
+  state: StreamState,
   onReasoning?: (delta: string) => void,
 ) {
   const data = block
@@ -112,7 +115,7 @@ export async function readResponseStream(
 ) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
-  const state = { text: '', reasoning: '', live: '' }
+  const state: StreamState = { text: '', reasoning: '', live: '', output: [] }
   let buffer = ''
 
   while (true) {
@@ -126,5 +129,5 @@ export async function readResponseStream(
 
   buffer += decoder.decode().replace(/\r\n/g, '\n')
   if (buffer.trim()) consumeSseBlock(buffer, state, onReasoning)
-  return { text: state.text.trim(), reasoning: state.reasoning.trim() }
+  return { text: state.text.trim(), reasoning: state.reasoning.trim(), output: state.output }
 }

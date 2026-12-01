@@ -1,27 +1,15 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js'
-import {
-  findNotes,
-  markNotesUsed,
-  notesText,
-  readLearned,
-  saveLearnedNotes,
-  saveValueNote,
-  type ChatbotNote,
-} from './notes.ts'
+import { findNotes, markNotesUsed, ruleNotes, type ChatbotNote } from './notes.ts'
 import { resolveConversation, saveConversation } from './conversation.ts'
 import { koreanReasoning } from './koreanReasoning.ts'
-import { completeJson, completeText } from './openai.ts'
-import { noteTables, pickTables } from './pickTables.ts'
-import { fitRows } from './resultRows.ts'
-import { phrasePrompt, planPrompt, seoulToday } from './schemaPrompt.ts'
-import { sampleLines, sampleSql } from './sampleColumnValues.ts'
-import { guardSql } from './sqlGuard.ts'
-import { isWriteRequest } from './writeIntent.ts'
+import { respond, type ResponseItem } from './openai.ts'
+import { analystInstructions, contextMessage, MAX_TOOL_ROUNDS, seoulToday } from './schemaPrompt.ts'
+import { runTool, toolLabel, TOOLS } from './tools.ts'
 
 const FAILURE = '조회에 실패했습니다.'
-const REFUSAL = '수행할 수 없습니다.'
-const PARTIAL = '<p><strong>결과가 많아 일부만 반영했습니다.</strong></p>'
-const MAX_ATTEMPTS = 3
+// 이 시간이 지나면 더 조회하지 않고 지금까지 본 자료로 답하게 한다.
+const TIME_BUDGET_MS = 90_000
+const TOOL_OUTPUT_LIMIT = 12_000
 
 function stopped(signal?: AbortSignal) {
   return Boolean(signal?.aborted)
@@ -31,12 +19,8 @@ function stopError() {
   return new DOMException('stopped', 'AbortError')
 }
 
-function joinReasoning(parts: string[]) {
-  return clip(parts.map((part) => part.trim()).filter(Boolean).join('\n\n'), 8000)
-}
-
 function clip(value: string, max: number) {
-  const text = value.trim()
+  const text = String(value ?? '').trim()
   if (text.length <= max) return text
   return text.slice(0, max)
 }
@@ -90,141 +74,63 @@ async function relatedNotes(
   }
 }
 
-async function plan(
-  question: string,
-  history: { role: string; content: string }[],
-  hint: string,
-  notes: string,
-  tables: string[] | undefined,
-  onReasoning?: (delta: string) => void,
-  signal?: AbortSignal,
-) {
-  const historyText = history
-    .map((message) => `${message.role === 'user' ? '사용자' : '챗봇'}: ${clip(message.content, 300)}`)
-    .join('\n')
-
-  return completeJson(
-    `${planPrompt(seoulToday(), notes, tables)}
-
-이전 대화:
-${historyText || '(없음)'}
-
-질문: ${question}
-${hint}`,
-    onReasoning,
-    signal,
-  )
-}
-
-async function selectRows(
+async function analyze(
   supabase: SupabaseClient,
+  userId: string,
   question: string,
   history: { role: string; content: string }[],
   onReasoning?: (delta: string) => void,
   signal?: AbortSignal,
 ) {
-  const notes: string[] = []
   const korean = koreanReasoning(relayReasoning(onReasoning), signal)
-  if (isWriteRequest(question)) return { text: REFUSAL, reasoning: '' }
+  const today = seoulToday()
+  const [rules, related] = await Promise.all([
+    ruleNotes(supabase).catch((error) => {
+      console.error('chatbot rules failed', error)
+      return [] as ChatbotNote[]
+    }),
+    relatedNotes(supabase, question, history),
+  ])
 
-  const related = await relatedNotes(supabase, question, history)
-  const memo = notesText(related)
-  const recent = history
-    .filter((message) => message.role === 'user')
-    .slice(-2)
-    .map((message) => clip(message.content, 200))
-  let tables =
-    (await pickTables(question, recent, noteTables(related.map((note) => note.topic)), signal)) ?? undefined
-  if (stopped(signal)) throw stopError()
-  let hint = ''
-  let reason = FAILURE
-  let looked = false
-  let rejected = false
-  let cut: { sql: string; json: string; partial: boolean } | null = null
+  const input: ResponseItem[] = [
+    { role: 'developer', content: contextMessage(today, rules, related) },
+    ...history.map((message) => ({
+      role: message.role === 'user' ? 'user' : 'assistant',
+      content: clip(message.content, 1500),
+    })),
+    { role: 'user', content: question },
+  ]
+  const instructions = analystInstructions()
+  const started = Date.now()
 
-  const phrase = async (result: { sql: string; json: string; partial: boolean }) => {
-    const phrased = await completeText(phrasePrompt(question, result), korean.delta, signal)
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
     if (stopped(signal)) throw stopError()
-    notes.push(await korean.flush())
-    const text = phrased.text && result.partial ? `${PARTIAL}${phrased.text}` : phrased.text
-    return { text: clip(text, 3900) || FAILURE, reasoning: joinReasoning(notes) }
+    const final = round === MAX_TOOL_ROUNDS || Date.now() - started > TIME_BUDGET_MS
+    const result = await respond(instructions, input, TOOLS, { final, signal, onReasoning: korean.delta })
+    if (stopped(signal)) throw stopError()
+
+    const calls = result.output.filter((item) => item.type === 'function_call')
+    if (final || !calls.length) {
+      const reasoning = await korean.flush()
+      return { text: clip(result.text, 3900) || FAILURE, reasoning: clip(reasoning, 8000) }
+    }
+
+    input.push(...result.output)
+    for (const call of calls) korean.delta(`\n\n**${toolLabel(String(call.name), call.arguments)}**\n\n`)
+    const outputs = await Promise.all(
+      calls.map(async (call) => ({
+        type: 'function_call_output',
+        call_id: call.call_id,
+        output: clip(
+          await runTool(String(call.name), call.arguments, { supabase, userId, question, today }),
+          TOOL_OUTPUT_LIMIT,
+        ),
+      })),
+    )
+    input.push(...outputs)
   }
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    if (stopped(signal)) throw stopError()
-    let planned: { sql: string; reply: string; reasoning: string; look: string; learn: unknown }
-    try {
-      planned = await plan(question, history, hint, memo, tables, korean.delta, signal)
-      notes.push(await korean.flush())    } catch (error) {
-      if (stopped(signal)) throw stopError()
-      notes.push(await korean.flush())
-      console.error('chatbot plan failed', error)
-      reason = FAILURE
-      break
-    }
-
-    if (planned.look && !looked) {
-      looked = true
-      try {
-        const peek = sampleSql(planned.look)
-        if (!peek) throw new Error('unknown_column')
-        const { data, error } = await supabase.rpc('chatbot_select', { p_sql: guardSql(peek) })
-        if (error) throw error
-        const lines = sampleLines(data)
-        await saveValueNote(supabase, planned.look, lines, question).catch((saveError) =>
-          console.error('chatbot value note failed', saveError),
-        )
-        hint = `실제 저장 값:\n${lines.join('\n') || '(없음)'}\n이 글자 그대로 조건에 쓴다. look은 비운다. reply는 비운다.`
-      } catch (error) {
-        console.error('chatbot sample failed', error)
-        hint = '값 확인은 거절되었다. 안내된 화면 자료만 쓰는 SELECT 하나로 다시 작성한다. look은 비운다. reply는 비운다.'
-      }
-      continue
-    }
-
-    if (!planned.sql) {
-      if (cut) break
-      if (!rejected) return { text: planned.reply || '질문을 확인해 주세요', reasoning: joinReasoning(notes) }
-      return { text: reason, reasoning: joinReasoning(notes) }
-    }
-
-    if (!/^\s*select\b/i.test(planned.sql) || isWriteRequest(planned.sql)) {
-      return { text: REFUSAL, reasoning: '' }
-    }
-
-    try {
-      const sql = guardSql(planned.sql)
-      const { data, error } = await supabase.rpc('chatbot_select', { p_sql: sql })
-      if (error) throw error
-      const learned = readLearned(planned.learn)
-      if (learned.length) {
-        await saveLearnedNotes(supabase, learned, question).catch((saveError) =>
-          console.error('chatbot learned note failed', saveError),
-        )
-      }
-      const result = { sql, ...fitRows(data) }
-      if (result.partial && !cut && attempt < MAX_ATTEMPTS - 1) {
-        cut = result
-        hint = `앞의 조회는 결과가 많아 일부만 돌아왔다. 앞 조회문: ${sql}
-합계, 평균, 개수, 비율, 묶음별 값을 묻는 질문이면 sum count avg 와 group by 로 묶어 40줄 아래가 되는 SELECT 하나로 다시 작성한다. 목록을 묻는 질문이면 필요한 항목만 골라 다시 작성한다. look은 비운다. reply는 비운다.`
-        continue
-      }
-      return await phrase(result)
-    } catch (error) {
-      if (stopped(signal)) throw stopError()
-      console.error('chatbot query failed', error)
-      reason = FAILURE
-      rejected = true
-      console.error('chatbot rejected sql', planned.sql)
-      tables = undefined
-      const cause = clip(String((error as { message?: unknown })?.message ?? ''), 200)
-      hint = `앞의 조회는 거절되었다. 이유: ${cause || '알 수 없음'}
-같은 SQL을 다시 내지 않는다. 이유를 고친 SELECT 하나로 다시 작성한다. 안내된 화면 자료만 쓴다. 비밀번호, 푸시, 챗봇 대화는 쓰지 않는다. reply는 비운다.`
-    }
-  }
-
-  if (cut) return await phrase(cut)
-  return { text: reason, reasoning: joinReasoning(notes) }
+  return { text: FAILURE, reasoning: clip(await korean.flush(), 8000) }
 }
 
 async function saveMessages(
@@ -266,7 +172,7 @@ export async function answerQuestion(
   let reasoning = ''
 
   try {
-    const result = await selectRows(supabase, question, history, onReasoning, signal)
+    const result = await analyze(supabase, userId, question, history, onReasoning, signal)
     if (stopped(signal)) return
     text = result.text || FAILURE
     reasoning = result.reasoning || ''
