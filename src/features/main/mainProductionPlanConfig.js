@@ -200,8 +200,6 @@ export const getBodyCellClass = (row, column) => {
   } else if (isStatusCompactColumn(column.key)) {
     if (Boolean(row?.shipment)) {
       classes.push(column.key === 'worker_welding' ? getWorkerStatusClass(row, column.key) : 'bg-red-500 text-white')
-    } else if (Boolean(row?.outsourcing)) {
-      classes.push('bg-slate-100')
     } else {
       classes.push(getWorkerStatusClass(row, column.key))
     }
@@ -223,8 +221,6 @@ export const getBodyCellClass = (row, column) => {
     classes.push('bg-white', 'text-black')
   } else if (['initial', 'design_distributed', 'delivery_due_date'].includes(column.key) && Boolean(row?.not_test)) {
     classes.push('bg-blue-100')
-  } else if (Boolean(row?.outsourcing)) {
-    classes.push('bg-[#FFF2C2]')
   }
 
   if (column.key === 'inch') {

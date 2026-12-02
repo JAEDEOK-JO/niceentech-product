@@ -31,12 +31,11 @@
 | name | string (text) | N |  | 이름 |
 | department | string (text) | N |  | 부서 |
 | position | string (text) | N |  | 직급 |
-| role | enum (`profile_role`) | N | `'일반'::profile_role` | 권한 역할 (`admin`, `관리자`, `작업반장`, `일반`, `외주`) |
+| role | enum (`profile_role`) | N | `'일반'::profile_role` | 권한 역할 (`admin`, `관리자`, `작업반장`, `일반`) |
 | activate | boolean (boolean) | N | true | 활성화 여부 |
 | phone | string (text) | N |  | 연락처 |
 | created_at | string (timestamp with time zone) | N | now() | 생성일시 |
 | updated_at | string (timestamp with time zone) | N | now() | 수정일시 |
-| is_vendor | boolean (boolean) | N | false | 협력사 여부 |
 | email | string (text) | N |  | 이메일 |
 | signature_path | string (text) | N |  | 서명 파일 경로 |
 | work_man | enum (`profile_work_man`) | Y | `'없음'::profile_work_man` | 워크맨 표시값 |

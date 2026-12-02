@@ -5,7 +5,6 @@ export const PROFILE_ROLES = {
   foreman: '작업반장',
   user: '일반',
   worker: '작업자',
-  vendor: '외주',
   spmt: 'spmt',
   spmtAdmin: 'spmt_admin',
 }

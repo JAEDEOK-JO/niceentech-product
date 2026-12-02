@@ -35,8 +35,6 @@ const labels: Record<string, string> = {
   issued_transaction_statements: '출하명세서',
   maker_catalog: '메이커 목록',
   notifications: '알림',
-  outsourcing_company: '외주 업체',
-  outsourcing_management: '외주 관리',
   pipe_types: '파이프 규격',
   process_issue_request_feedbacks: '공정 이슈 답변',
   process_issue_request_notifications: '공정 이슈 알림',
@@ -78,7 +76,7 @@ function tableList(tables: string[]) {
 
 export function screenRules() {
   return `화면
-생산계획표, 검수리스트, 용접일정, 출하일정, 출하명세서, 입출고내역, 회사리스트, 근태관리, 메신저, 보고서, 외주, SPMT 재고, SPMT 입출고, SPMT 거래처 를 조회할 수 있다.
+생산계획표, 검수리스트, 용접일정, 출하일정, 출하명세서, 입출고내역, 회사리스트, 근태관리, 메신저, 보고서, SPMT 재고, SPMT 입출고, SPMT 거래처 를 조회할 수 있다.
 뭘 조회할 수 있는지 물으면 도구 없이 이 화면 이름으로 답한다.
 직원 비밀번호, 푸시 토큰, 푸시 설정, 챗봇 대화는 조회할 수 없다. 그 질문이면 도구 없이 <p>조회할 수 없습니다.</p> 만 답한다.
 

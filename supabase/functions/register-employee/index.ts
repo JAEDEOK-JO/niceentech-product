@@ -6,7 +6,7 @@ const jsonHeaders = {
   'Content-Type': 'application/json',
 }
 
-const allowedRoles = new Set(['admin', '관리자', '작업반장', '일반', '외주', 'spmt', 'spmt_admin'])
+const allowedRoles = new Set(['admin', '관리자', '작업반장', '일반', 'spmt', 'spmt_admin'])
 const allowedWorkMans = new Set([
   '없음',
   '관리자',
