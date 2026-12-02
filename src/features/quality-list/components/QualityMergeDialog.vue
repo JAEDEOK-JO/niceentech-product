@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { TriangleAlert } from 'lucide-vue-next'
 import { vVirtualKeyboard } from '@/features/virtual-keyboard/directives/vVirtualKeyboard'
 import { joinSortedAreas, joinSortedDrawingNos } from '@/features/quality-list/services/mergeFieldOrder'
 import type { QualityListRow } from '@/features/quality-list/types/quality'
@@ -32,6 +33,19 @@ const step = ref<'pick' | 'form'>('pick')
 const checkedIds = ref<number[]>([])
 const initial = ref('')
 const area = ref('')
+
+// 확관에 증지 번호가 이미 부여된 줄. 합치면 번호가 지워진다.
+function hasLotNumber(row: QualityListRow) {
+  return Number(row.lotNumStartH ?? 0) > 0 || Number(row.lotNumEndH ?? 0) > 0
+}
+
+function lotNumberLabel(row: QualityListRow) {
+  const start = Number(row.lotNumStartH ?? 0)
+  const end = Number(row.lotNumEndH ?? 0)
+  return end > 0 && end !== start ? `${start} ~ ${end}` : String(start || end)
+}
+
+const numberedRows = computed(() => checkedRows.value.filter(hasLotNumber))
 
 function siteKey(row: QualityListRow) {
   return `${row.company}\0${row.place}`
@@ -104,6 +118,10 @@ function goForm() {
 
 function submit() {
   if (props.busy || checkedRows.value.length < 2) return
+  if (
+    numberedRows.value.length > 0 &&
+    !window.confirm('증지 번호가 이미 부여된 항목이 있습니다. 합치면 번호가 지워져 꼬일 수 있습니다. 합칠까요?')
+  ) return
   emit('confirm', checkedRows.value, { initial: initial.value, area: area.value })
 }
 </script>
@@ -120,7 +138,7 @@ function submit() {
         <div class="merge-list">
           <section v-for="group in groups" :key="group.key" class="merge-group">
             <p class="merge-site">{{ group.label }}</p>
-            <label v-for="row in group.rows" :key="row.id" class="merge-check">
+            <label v-for="row in group.rows" :key="row.id" class="merge-check" :class="{ 'merge-check--warn': hasLotNumber(row) }">
               <input
                 type="checkbox"
                 :checked="checkedIds.includes(row.id)"
@@ -128,7 +146,13 @@ function submit() {
                 @change="toggleRow(row)"
               />
               <span>{{ row.initial || '-' }}</span>
-              <span>{{ row.area || '-' }}</span>
+              <span class="merge-area">
+                {{ row.area || '-' }}
+                <template v-if="hasLotNumber(row)">
+                  <span class="merge-alert"><TriangleAlert class="merge-alert-icon" :stroke-width="2.6" />경고</span>
+                  <span class="merge-lot">증지 {{ lotNumberLabel(row) }}</span>
+                </template>
+              </span>
             </label>
           </section>
         </div>
@@ -145,6 +169,12 @@ function submit() {
           <span>구역명</span>
           <input v-model="area" v-virtual-keyboard type="text" :disabled="busy" />
         </label>
+        <div v-if="numberedRows.length" class="merge-warn">
+          <p class="merge-warn-title"><span class="merge-alert"><TriangleAlert class="merge-alert-icon" :stroke-width="2.6" />경고</span>증지 번호가 이미 부여된 항목이 있습니다. 합치기 전에 확인하세요.</p>
+          <p v-for="row in numberedRows" :key="row.id" class="merge-warn-row">
+            {{ row.initial || '-' }} · {{ row.area || '-' }} · 증지 {{ lotNumberLabel(row) }}
+          </p>
+        </div>
         <div v-if="sums.length" class="merge-sums">
           <span v-for="field in sums" :key="field.key">{{ field.label }} {{ field.value }}</span>
         </div>
@@ -232,6 +262,73 @@ function submit() {
   font-size: 13px;
   font-weight: 700;
   color: #0f172a;
+}
+
+.merge-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.merge-check--warn {
+  margin-left: -8px;
+  margin-right: -8px;
+  padding: 6px 8px;
+  border: 2px solid #dc2626;
+  border-radius: 10px;
+  background: #fef2f2;
+}
+
+.merge-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.merge-alert-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.merge-lot {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.merge-warn {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 2px solid #dc2626;
+  border-radius: 10px;
+  background: #fef2f2;
+}
+
+.merge-warn-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.merge-warn-row {
+  margin: 4px 0 0;
+  color: #7f1d1d;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .merge-field {

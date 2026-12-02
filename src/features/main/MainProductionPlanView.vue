@@ -22,6 +22,7 @@ import { productionPlanSearchActive, productionPlanSearchSignal } from '@/featur
 import { drawingQualityStatuses } from '@/features/main/drawing-quality/drawingQualityStatus'
 import DrawingQuantityStatusList from '@/features/main/drawing-quality/DrawingQuantityStatusList.vue'
 import DrawingQuantityLogDialog from '@/features/main/drawing-quality/DrawingQuantityLogDialog.vue'
+import PlanQuantityDialog from '@/features/main/drawing-quality/PlanQuantityDialog.vue'
 import { productionTestDate } from '@/features/main/drawing-quality/fetchQuantityRunLogs'
 import DrawingFileHistoryList from '@/features/main/drawing-history/DrawingFileHistoryList.vue'
 import { normalizeProductionWorkType } from '@/utils/productionStatus'
@@ -178,6 +179,7 @@ const formatDrawingDate = (value) => {
 const isLegendDialogOpen = ref(false)
 const isClickHistoryOpen = ref(false)
 const quantityLogOpen = ref(false)
+const planQuantityRow = ref(null)
 const quantityLogDate = computed(() => productionTestDate(props.selectedTuesdayIso))
 
 const formatKoreanDateLabel = (value) => {
@@ -489,6 +491,10 @@ const handleCellClick = ({ row, columnKey }) => {
   if (!row?.id || !columnKey) return
   if (columnKey === 'memo') {
     openRowMenu(row)
+    return
+  }
+  if (columnKey === 'initial') {
+    planQuantityRow.value = row
     return
   }
   if (columnKey === 'inch') {
@@ -1519,6 +1525,13 @@ const selectDrawingFile = (file) => {
     />
     <ProductionPlanLegendDialog class="print-hide" :open="isLegendDialogOpen" @close="isLegendDialogOpen = false" />
     <ProductionPlanClickHistoryDialog class="print-hide" :open="isClickHistoryOpen" :test-date="quantityLogDate" @close="isClickHistoryOpen = false" />
+    <PlanQuantityDialog
+      class="print-hide"
+      :row="planQuantityRow"
+      @close="planQuantityRow = null"
+      @changed="loadDrawingQuantityMarks(props.groupedRows)"
+      @open-drawing="(row) => { planQuantityRow = null; handleCellClick({ row, columnKey: 'drawing' }) }"
+    />
     <DrawingQuantityLogDialog class="print-hide" :open="quantityLogOpen" :test-date="quantityLogDate" @close="quantityLogOpen = false" />
   </section>
 </template>

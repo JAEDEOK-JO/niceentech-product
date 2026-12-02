@@ -56,7 +56,7 @@ function recordLabel(record) {
 
 // 읽지 못한 장과, AI가 확정하지 못했거나 사람이 정답을 넣은 파이프
 function runIssues(run, corrections) {
-  const pages = (Array.isArray(run.pages) ? run.pages : [])
+  const pages = (run.state === 'done' ? [] : Array.isArray(run.pages) ? run.pages : [])
     .filter((page) => page.state === 'failed' || page.state === 'pending')
     .map((page) => ({ key: `page-${page.pdf_page}`, text: `${page.pdf_page}장 읽기 실패${page.unread_reason ? `, ${page.unread_reason}` : ''}`, editable: false }))
   const records = (Array.isArray(run.records) ? run.records : [])
@@ -111,3 +111,53 @@ export const completeQualityQuantity = (qualityListId) =>
 
 export const recheckQualityQuantity = (qualityListId) =>
   invokeQuantity({ action: 'recheck', qualityListId }, '재확인 실패')
+
+const ACTIVE_STATES = ['pending', 'surveying', 'reading', 'zooming']
+
+async function linkedQualityIds(qualityIds) {
+  const ids = [...new Set(qualityIds.filter((id) => Number(id) > 0).map(Number))]
+  const linked = new Set()
+  if (ids.length === 0) return linked
+  const { data } = await supabase.from('quality_list').select('id').in('id', ids)
+  for (const row of data ?? []) linked.add(Number(row.id))
+  for (const id of ids) {
+    if (linked.has(id)) continue
+    const { data: merged } = await supabase
+      .from('quality_merge_backups')
+      .select('id')
+      .contains('rows', [{ id }])
+      .limit(1)
+    if (merged?.length) linked.add(id)
+  }
+  return linked
+}
+
+// 생산계획 한 줄의 수량파악 기록과 검수리스트 연결 상태
+export async function fetchPlanQuantity(productListId) {
+  const { data, error } = await supabase
+    .from('drawing_quantity_runs')
+    .select('id, drawing_pdf_id, file_name, state, result_message, quality_list_id, pages, records, finished_at')
+    .eq('product_list_id', productListId)
+    .order('id', { ascending: true })
+  if (error) throw error
+  const runs = data ?? []
+  const [corrections, linked] = await Promise.all([
+    fetchCorrections(runs.map((run) => run.id)),
+    linkedQualityIds(runs.map((run) => run.quality_list_id)),
+  ])
+  return runs.map((run) => ({
+    ...run,
+    active: ACTIVE_STATES.includes(run.state),
+    failed: run.state === 'failed' || (run.state === 'review' && (run.pages ?? []).some((page) => page.state === 'failed' || page.state === 'pending')),
+    inQualityList: run.quality_list_id ? linked.has(Number(run.quality_list_id)) : false,
+    issues: runIssues(run, corrections),
+    pages: undefined,
+    records: undefined,
+  }))
+}
+
+export const recheckPlanQuantity = (productListId) =>
+  invokeQuantity({ action: 'recheckPlan', productListId }, '재확인 실패')
+
+export const completePlanQuantity = (productListId) =>
+  invokeQuantity({ action: 'completePlan', productListId }, '완료처리 실패')

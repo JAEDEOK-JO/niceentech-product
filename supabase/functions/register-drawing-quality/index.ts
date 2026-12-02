@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js'
 import { advanceRun } from './advanceRun.ts'
 import { cancelRun } from './cancelRun.ts'
 import { completeQuality } from './completeQuality.ts'
+import { completePlan, recheckPlan } from './planQuantity.ts'
 import { correctRecord } from './correctRecord.ts'
 import { isActiveMember, isWebhook, requestUser } from './requestAuth.ts'
 import { recheckQuality } from './recheckQuality.ts'
@@ -76,6 +77,28 @@ Deno.serve(async (req) => {
       if (retried === 'busy') return jsonResponse({ ok: false, message: '이미 실행 중' }, 409)
       EdgeRuntime.waitUntil(advanceRun(supabase, runId))
       return jsonResponse({ ok: true, started: true })
+    }
+
+    if (action === 'recheckPlan') {
+      const productListId = Number(body.productListId ?? 0)
+      if (!productListId) return jsonResponse({ ok: false, message: '재확인 실패' }, 400)
+      const rechecked = await recheckPlan(supabase, productListId)
+      if (rechecked.status === 'missing') return jsonResponse({ ok: false, message: '생산계획 없음' }, 404)
+      if (rechecked.status === 'no_drawing') return jsonResponse({ ok: false, message: '도면 PDF 없음' }, 404)
+      if (rechecked.status === 'busy') return jsonResponse({ ok: false, message: '이미 실행 중' }, 409)
+      EdgeRuntime.waitUntil((async () => {
+        for (const runId of rechecked.runIds) await advanceRun(supabase, runId)
+      })())
+      return jsonResponse({ ok: true, drawingIds: rechecked.drawingIds })
+    }
+
+    if (action === 'completePlan') {
+      const productListId = Number(body.productListId ?? 0)
+      if (!productListId) return jsonResponse({ ok: false, message: '완료처리 실패' }, 400)
+      const completed = await completePlan(supabase, productListId)
+      if (completed.status === 'no_run') return jsonResponse({ ok: false, message: '수량파악 기록 없음' }, 404)
+      if (completed.status === 'busy') return jsonResponse({ ok: false, message: '파악 중에는 완료처리할 수 없음' }, 409)
+      return jsonResponse({ ok: true })
     }
 
     if (action === 'complete') {
