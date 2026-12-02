@@ -66,35 +66,37 @@ function runIssues(run, corrections) {
   return [...pages, ...records]
 }
 
-export async function correctQuantityRecord({ runId, recordKey, answer }) {
-  const { data, error } = await supabase.functions.invoke('register-drawing-quality', {
-    body: { action: 'correct', runId, recordKey, answer },
-  })
-  if (data?.ok) return { ok: true, rule: data.rule ?? '' }
-  let message = data?.message
-  if (!message) {
-    try {
-      message = (await error?.context?.json?.())?.message
-    } catch {
-      message = ''
-    }
+async function readErrorMessage(error) {
+  try {
+    return (await error?.context?.json?.())?.message ?? ''
+  } catch {
+    return ''
   }
+}
+
+// 앱을 오래 켜 두면 로그인 토큰이 만료돼 401이 난다. 세션을 새로 받아 한 번 더 보낸다.
+export async function invokeDrawingQuality(body) {
+  await supabase.auth.getSession()
+  let result = await supabase.functions.invoke('register-drawing-quality', { body })
+  if (result.error?.context?.status === 401) {
+    await supabase.auth.refreshSession()
+    result = await supabase.functions.invoke('register-drawing-quality', { body })
+  }
+  const message = result.data?.message || (result.error ? await readErrorMessage(result.error) : '')
+  return { data: result.data, error: result.error, message }
+}
+
+export async function correctQuantityRecord({ runId, recordKey, answer }) {
+  const { data, message } = await invokeDrawingQuality({ action: 'correct', runId, recordKey, answer })
+  if (data?.ok) return { ok: true, rule: data.rule ?? '' }
   return { ok: false, message: message || '정답 입력 실패' }
 }
 
 export const canRetryQuantityRun = (state) => ['failed', 'review', 'done'].includes(state)
 
 async function invokeQuantity(body, fallback) {
-  const { data, error } = await supabase.functions.invoke('register-drawing-quality', { body })
+  const { data, message } = await invokeDrawingQuality(body)
   if (data?.ok) return { ok: true, drawingIds: data.drawingIds ?? [] }
-  let message = data?.message
-  if (!message) {
-    try {
-      message = (await error?.context?.json?.())?.message
-    } catch {
-      message = ''
-    }
-  }
   return { ok: false, message: message || fallback, drawingIds: [] }
 }
 
@@ -103,6 +105,9 @@ export const isActiveQuantityRun = (state) => ['pending', 'surveying', 'reading'
 export const cancelQuantityRun = (runId) => invokeQuantity({ action: 'cancel', runId }, '취소 실패')
 
 export const retryQuantityRun = (runId) => invokeQuantity({ action: 'retry', runId }, '재확인 실패')
+
+export const completeQualityQuantity = (qualityListId) =>
+  invokeQuantity({ action: 'complete', qualityListId }, '완료처리 실패')
 
 export const recheckQualityQuantity = (qualityListId) =>
   invokeQuantity({ action: 'recheck', qualityListId }, '재확인 실패')

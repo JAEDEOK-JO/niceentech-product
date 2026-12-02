@@ -20,7 +20,7 @@ function sameRow(member: QualityMember, plan: Plan) {
   )
 }
 
-async function matchingPlans(supabase: SupabaseClient, members: QualityMember[]) {
+export async function matchingPlans(supabase: SupabaseClient, members: QualityMember[]) {
   const found = new Map<number, { plan: Plan; memberId: number }>()
   for (const member of members) {
     const response = await supabase

@@ -1,6 +1,6 @@
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { supabase } from '@/lib/supabase'
-import { recheckQualityQuantity } from '@/features/main/drawing-quality/fetchQuantityRunLogs'
+import { completeQualityQuantity, recheckQualityQuantity } from '@/features/main/drawing-quality/fetchQuantityRunLogs'
 import { watchDrawingQuantityState } from '@/features/main/drawing-quality/drawingQualityWatch'
 
 type QuantityRun = {
@@ -80,6 +80,18 @@ export function useQualityQuantityRuns(options: { getIds: () => number[]; onFini
 
   watch(() => options.getIds().join(','), () => void load(), { immediate: true })
 
+  // 파악 중인 줄이 있으면 30초마다 상태를 다시 읽는다.
+  const POLL_MS = 30_000
+  const timer = window.setInterval(() => {
+    const running = [...runs.value.values()].some((run) => ACTIVE_STATES.includes(run.state))
+    if (!running) return
+    void load().then(() => {
+      const stillRunning = [...runs.value.values()].some((run) => ACTIVE_STATES.includes(run.state))
+      if (!stillRunning) options.onFinished()
+    })
+  }, POLL_MS)
+  onUnmounted(() => window.clearInterval(timer))
+
   const runsFor = (qualityId: number) =>
     (groups.value.get(qualityId) ?? [qualityId])
       .map((id) => runs.value.get(id))
@@ -106,5 +118,14 @@ export function useQualityQuantityRuns(options: { getIds: () => number[]; onFini
     return result
   }
 
-  return { isFailed, isRunning, retry }
+  async function complete(qualityId: number) {
+    const result = await completeQualityQuantity(qualityId)
+    if (result.ok) {
+      await load()
+      options.onFinished()
+    }
+    return result
+  }
+
+  return { isFailed, isRunning, retry, complete }
 }

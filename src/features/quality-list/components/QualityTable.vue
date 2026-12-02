@@ -53,6 +53,19 @@ const drawingItem = ref<QualityListRow | null>(null)
 const quantityRetryError = ref('')
 const quantityRetryBusy = ref(false)
 
+async function completeQuantity(item: QualityListRow) {
+  if (quantityRetryBusy.value) return
+  quantityRetryBusy.value = true
+  quantityRetryError.value = ''
+  const result = await quantityRuns.complete(item.id)
+  quantityRetryBusy.value = false
+  if (!result.ok) {
+    quantityRetryError.value = result.message
+    return
+  }
+  closeMenuDialog()
+}
+
 async function retryQuantity(item: QualityListRow) {
   if (quantityRetryBusy.value) return
   quantityRetryBusy.value = true
@@ -312,6 +325,7 @@ const mobileCountRows: QualityCountColumn[][] = [
             >
               {{ item.company }} {{ item.place }}{{ item.area ? ' ' + item.area : '' }}
               <span v-if="showAllRecords && item.testDate" class="place-date">{{ formatShortDate(item.testDate) }}</span>
+              <span v-if="quantityRuns.isRunning(item.id)" class="place-running"><span class="place-running-dot" />수량파악중</span>
             </td>
             <td class="td-lot">
               <div class="lot-stack" :class="lotRoundClass(item.lotRound)" @click="openRoundDialog(item)">
@@ -424,6 +438,15 @@ const mobileCountRows: QualityCountColumn[][] = [
             @click="retryQuantity(menuDialogItem)"
           >
             {{ quantityRuns.isRunning(menuDialogItem.id) ? '확인중' : '수량 재확인' }}
+          </button>
+          <button
+            v-if="quantityRuns.isFailed(menuDialogItem.id) && !quantityRuns.isRunning(menuDialogItem.id)"
+            type="button"
+            class="da-btn da-btn--green"
+            :disabled="quantityRetryBusy"
+            @click="completeQuantity(menuDialogItem)"
+          >
+            완료처리
           </button>
           <button type="button" class="da-btn da-btn--danger" @click="emit('delete', menuDialogItem); closeMenuDialog()">삭제</button>
         </div>
@@ -726,6 +749,31 @@ const mobileCountRows: QualityCountColumn[][] = [
 .menu-txt-btn--done {
   color: #0f766e;
   font-weight: 800;
+}
+.place-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.place-running-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #0284c7;
+  animation: place-running-pulse 1.2s ease-in-out infinite;
+}
+@keyframes place-running-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
 }
 .qt tbody .td-place--failed {
   color: #dc2626;

@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js'
 import { advanceRun } from './advanceRun.ts'
 import { cancelRun } from './cancelRun.ts'
+import { completeQuality } from './completeQuality.ts'
 import { correctRecord } from './correctRecord.ts'
 import { isActiveMember, isWebhook, requestUser } from './requestAuth.ts'
 import { recheckQuality } from './recheckQuality.ts'
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
     }
 
     if (!webhook && !(await isActiveMember(supabase, req))) {
-      return jsonResponse({ ok: false, message: '검수리스트 등록 실패' }, 401)
+      return jsonResponse({ ok: false, message: '로그인 확인 실패, 다시 시도' }, 401)
     }
 
     if (action === 'retry') {
@@ -75,6 +76,16 @@ Deno.serve(async (req) => {
       if (retried === 'busy') return jsonResponse({ ok: false, message: '이미 실행 중' }, 409)
       EdgeRuntime.waitUntil(advanceRun(supabase, runId))
       return jsonResponse({ ok: true, started: true })
+    }
+
+    if (action === 'complete') {
+      const qualityListId = Number(body.qualityListId ?? 0)
+      if (!qualityListId) return jsonResponse({ ok: false, message: '완료처리 실패' }, 400)
+      const completed = await completeQuality(supabase, qualityListId)
+      if (completed.status === 'missing') return jsonResponse({ ok: false, message: '기록 없음' }, 404)
+      if (completed.status === 'no_run') return jsonResponse({ ok: false, message: '수량파악 기록 없음' }, 404)
+      if (completed.status === 'busy') return jsonResponse({ ok: false, message: '파악 중에는 완료처리할 수 없음' }, 409)
+      return jsonResponse({ ok: true })
     }
 
     if (action === 'cancel') {

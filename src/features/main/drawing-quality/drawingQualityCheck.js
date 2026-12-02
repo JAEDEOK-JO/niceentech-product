@@ -6,6 +6,7 @@ import {
 } from '@/features/main/drawing-quality/drawingQualityStatus'
 import { watchDrawingQuantityState } from '@/features/main/drawing-quality/drawingQualityWatch'
 import { countsDrawingQuantity } from '@/features/main/drawing-quality/quantityWorkTypes'
+import { invokeDrawingQuality } from '@/features/main/drawing-quality/fetchQuantityRunLogs'
 
 function isPdfFile(file) {
   return String(file?.name ?? '').trim().toLowerCase().endsWith('.pdf')
@@ -23,9 +24,7 @@ async function readFailureMessage(error, data) {
 }
 
 async function registerDrawingQuality({ productListId, drawingFileId }) {
-  const { data, error } = await supabase.functions.invoke('register-drawing-quality', {
-    body: { productListId, drawingFileId },
-  })
+  const { data, error } = await invokeDrawingQuality({ productListId, drawingFileId })
 
   if (data?.skipped) return { ok: true, skipped: true }
   if (data?.held) return { ok: true, held: true }
