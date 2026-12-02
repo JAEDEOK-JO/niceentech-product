@@ -32,6 +32,9 @@ export type QuantityRun = {
   shared_notes: SharedNote[]
   records: PipeRecord[]
   error: string | null
+  quality_list_id: number | null
+  company: string | null
+  drawing_no: string | null
   created_at: string
 }
 
@@ -75,6 +78,7 @@ export async function createRun(
     state?: string
     resultMessage?: string
     finishedAt?: Date
+    qualityListId?: number | null
   },
 ) {
   const { data, error } = await supabase
@@ -96,6 +100,7 @@ export async function createRun(
       company: values.company ?? null,
       place: values.place ?? null,
       area: values.area ?? null,
+      quality_list_id: values.qualityListId ?? null,
     })
     .select('id')
     .single()

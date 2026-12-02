@@ -1,6 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js'
 import { sumIncludedRecords } from './aggregateRecords.ts'
 import { insertQualityList } from './insertQualityList.ts'
+import { updateQualityGroup } from './mergedQuality.ts'
 import { quantitiesFromDiameterCounts } from './quantityFields.ts'
 import { completionMessage } from './resultMessage.ts'
 import { updateRun, type QuantityRun } from './runStore.ts'
@@ -29,6 +30,12 @@ async function countPlanPdfs(supabase: SupabaseClient, productListId: number) {
 }
 
 async function insertForPlan(supabase: SupabaseClient, run: QuantityRun, counts: Record<string, number>) {
+  if (run.quality_list_id) {
+    await updateRun(supabase, run.id, { counts })
+    const updated = await updateQualityGroup(supabase, run.quality_list_id)
+    if (updated) return run.quality_list_id
+  }
+
   const plan = await supabase
     .from('product_list')
     .select('id, company, place, area, initial, test_date, company_info')
@@ -64,7 +71,7 @@ export async function finalizeRun(supabase: SupabaseClient, run: QuantityRun) {
   if (processedPages.length === 0) state = 'failed'
   else if (failedPages.length > 0 || partialPages.length > 0 || uncertainCount > 0) state = 'review'
 
-  let qualityListId: number | null = null
+  let qualityListId: number | null = run.quality_list_id ?? null
   let error: string | null = null
   if (state !== 'failed' && run.insert_quality && run.product_list_id) {
     try {

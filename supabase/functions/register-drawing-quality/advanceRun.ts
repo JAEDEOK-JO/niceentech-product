@@ -13,9 +13,9 @@ import {
   type QuantityTask,
   type TaskKind,
 } from './runStore.ts'
-import { pollSubmittedTasks, submitQueuedTasks } from './taskRunner.ts'
+import { cancelOpenTasks, pollSubmittedTasks, submitQueuedTasks } from './taskRunner.ts'
 
-const RUN_TIMEOUT_MS = 45 * 60 * 1000
+const RUN_TIMEOUT_MS = 120 * 60 * 1000
 const MAX_STEPS = 5
 
 const isFinished = (task: QuantityTask) => task.state === 'done' || task.state === 'failed'
@@ -62,11 +62,16 @@ async function step(supabase: SupabaseClient, run: QuantityRun, loadPdf: () => P
   tasks = await listTasks(supabase, run.id)
 
   const byKind = (kind: TaskKind) => tasks.filter((task) => task.kind === kind)
-  const timedOut = Date.now() - Date.parse(run.created_at) > RUN_TIMEOUT_MS
+  const timedOut = Date.now() - Date.parse(run.start_after) > RUN_TIMEOUT_MS
 
   if (run.state === 'surveying') {
     const survey = byKind('survey')[0]
     if (survey && !isFinished(survey) && !timedOut) return null
+    if (survey && !isFinished(survey)) {
+      await cancelOpenTasks(tasks)
+      await failRun(supabase, run, 'timeout')
+      return null
+    }
 
     const { pages, notes, pagesToRead } = applySurvey(run, survey)
     const surveyError = survey?.state === 'done' ? null : 'survey_failed'
@@ -87,6 +92,7 @@ async function step(supabase: SupabaseClient, run: QuantityRun, loadPdf: () => P
       await updateRun(supabase, run.id, { state: 'zooming', pages, records })
       return { ...next, state: 'zooming' } as QuantityRun
     }
+    await cancelOpenTasks(tasks)
     await finalizeRun(supabase, next)
     return null
   }
@@ -96,6 +102,7 @@ async function step(supabase: SupabaseClient, run: QuantityRun, loadPdf: () => P
     if (zoomTasks.some((task) => !isFinished(task)) && !timedOut) return null
 
     const records = mergeZoomResults(run, zoomTasks)
+    await cancelOpenTasks(tasks)
     await finalizeRun(supabase, { ...run, records })
     return null
   }

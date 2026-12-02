@@ -585,6 +585,7 @@ onBeforeUnmount(() => {
         @reorder="onReorder"
         @transfer="transferItem = $event"
         @undo-merge="onUndoMerge"
+        @refresh="load"
       />
 
       <QualityMergeDialog

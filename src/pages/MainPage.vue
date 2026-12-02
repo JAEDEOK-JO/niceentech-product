@@ -389,14 +389,6 @@ const handleCellAction = async ({ row, columnKey, reset = false }) => {
     return
   }
 
-  if (columnKey === 'initial') {
-    await updatePlanRowFields({
-      rowId: row.id,
-      updates: { stamp: !Boolean(row.stamp) },
-    })
-    return
-  }
-
   if (columnKey === 'head') {
     await updatePlanRowFields({
       rowId: row.id,

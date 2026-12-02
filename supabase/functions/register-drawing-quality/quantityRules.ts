@@ -42,7 +42,7 @@ export const RECORD_RULES = `[기록 작성]
 - ea_text, set_text: 이 파이프에 적용되는 EA, SET 표기 원문. 없으면 빈 문자열
 - multiplier: 이 파이프 1개에 적용되는 최종 배수. 반복 표기가 없으면 1
 - multiplier_basis: 배수를 그렇게 정한 근거. 예: "4EA", "20F 1SET + 16F 1SET = 2SET"
-- status: 구멍 있는 대상 관경 파이프로 확정되면 included, 구멍이 없거나 대상 관경이 아니면 excluded, 관경·구멍 위치·배수 중 하나라도 확정할 수 없으면 uncertain
+- status: 구멍 있는 대상 관경 파이프로 확정되면 included, 구멍이 없거나 대상 관경이 아니면 excluded, 관경·구멍 위치·배수 중 하나라도 확정할 수 없으면 uncertain. 제외가 확정된 파이프는 EA·SET 배수를 확정하지 못해도 excluded로 기록한다
 - reason: 판정 이유를 짧게
 
 수량 합계나 관경별 총수량은 출력하지 않는다. 합산은 별도로 한다.`

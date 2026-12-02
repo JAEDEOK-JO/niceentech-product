@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js'
 import { advanceRun } from './advanceRun.ts'
-import { isActiveMember, isWebhook } from './requestAuth.ts'
+import { cancelRun } from './cancelRun.ts'
+import { correctRecord } from './correctRecord.ts'
+import { isActiveMember, isWebhook, requestUser } from './requestAuth.ts'
+import { recheckQuality } from './recheckQuality.ts'
+import { retryRun } from './retryRun.ts'
 import { listDueRunIds } from './runStore.ts'
 import { CHECK_DELAY_MS, startDrawingRun, startEvaluationRun } from './startRun.ts'
 
@@ -61,6 +65,50 @@ Deno.serve(async (req) => {
 
     if (!webhook && !(await isActiveMember(supabase, req))) {
       return jsonResponse({ ok: false, message: '검수리스트 등록 실패' }, 401)
+    }
+
+    if (action === 'retry') {
+      const runId = Number(body.runId ?? 0)
+      if (!runId) return jsonResponse({ ok: false, message: '다시 실행 실패' }, 400)
+      const retried = await retryRun(supabase, runId)
+      if (retried === 'missing') return jsonResponse({ ok: false, message: '기록 없음' }, 404)
+      if (retried === 'busy') return jsonResponse({ ok: false, message: '이미 실행 중' }, 409)
+      EdgeRuntime.waitUntil(advanceRun(supabase, runId))
+      return jsonResponse({ ok: true, started: true })
+    }
+
+    if (action === 'cancel') {
+      const runId = Number(body.runId ?? 0)
+      if (!runId) return jsonResponse({ ok: false, message: '취소 실패' }, 400)
+      const canceled = await cancelRun(supabase, runId)
+      if (canceled === 'missing') return jsonResponse({ ok: false, message: '기록 없음' }, 404)
+      if (canceled === 'locked') return jsonResponse({ ok: false, message: '잠시 후 다시 취소' }, 409)
+      if (canceled === 'finished') return jsonResponse({ ok: false, message: '이미 끝남' }, 409)
+      return jsonResponse({ ok: true })
+    }
+
+    if (action === 'correct') {
+      const runId = Number(body.runId ?? 0)
+      const recordKey = String(body.recordKey ?? '').trim()
+      const answer = String(body.answer ?? '').trim().slice(0, 500)
+      if (!runId || !recordKey || !answer) return jsonResponse({ ok: false, message: '정답 입력 실패' }, 400)
+      const corrected = await correctRecord(supabase, { runId, recordKey, answer, user: await requestUser(supabase, req) })
+      if (corrected.status === 'missing') return jsonResponse({ ok: false, message: '기록 없음' }, 404)
+      if (corrected.status === 'busy') return jsonResponse({ ok: false, message: '파악 중에는 입력할 수 없음' }, 409)
+      return jsonResponse({ ok: true, rule: corrected.rule, recordStatus: corrected.recordStatus })
+    }
+
+    if (action === 'recheck') {
+      const qualityListId = Number(body.qualityListId ?? 0)
+      if (!qualityListId) return jsonResponse({ ok: false, message: '재확인 실패' }, 400)
+      const rechecked = await recheckQuality(supabase, qualityListId)
+      if (rechecked.status === 'missing') return jsonResponse({ ok: false, message: '기록 없음' }, 404)
+      if (rechecked.status === 'no_drawing') return jsonResponse({ ok: false, message: '도면 PDF 없음' }, 404)
+      if (rechecked.status === 'busy') return jsonResponse({ ok: false, message: '이미 실행 중' }, 409)
+      EdgeRuntime.waitUntil((async () => {
+        for (const runId of rechecked.runIds) await advanceRun(supabase, runId)
+      })())
+      return jsonResponse({ ok: true, drawingIds: rechecked.drawingIds })
     }
 
     const productListId = Number(body.productListId ?? 0)

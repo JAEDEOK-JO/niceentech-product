@@ -1,3 +1,4 @@
+import { drawingQuantityMarks } from '@/features/main/drawing-quality/drawingQuantityMarks'
 import { getWeldingInspectorClass } from '@/utils/productionStatus'
 import { formatPositiveDecimal } from '@/features/main/productionPlanNumbers'
 
@@ -210,7 +211,9 @@ export const getBodyCellClass = (row, column) => {
     classes.push('bg-slate-100')
   } else if (column.key === 'design_distributed' && Boolean(row?.ahn)) {
     classes.push('bg-blue-300')
-  } else if (column.key === 'initial' && Boolean(row?.stamp)) {
+  } else if (column.key === 'initial' && drawingQuantityMarks.get(Number(row?.id)) === 'failed') {
+    classes.push('bg-red-300')
+  } else if (column.key === 'initial' && drawingQuantityMarks.get(Number(row?.id)) === 'done') {
     classes.push('bg-yellow-200')
   } else if (column.key === 'head' && Boolean(row?.nasa_mark)) {
     classes.push('bg-orange-100', 'text-orange-900')

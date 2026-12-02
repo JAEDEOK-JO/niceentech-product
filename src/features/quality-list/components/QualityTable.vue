@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useQualityQuantityRuns } from '../composables/useQualityQuantityRuns'
 import { useQualityRowReorder } from '../composables/useQualityRowReorder'
 import type { QualityCountField } from '../services/quality.service'
 import type { QualityListRow, QualityLotInfo } from '../types/quality'
@@ -9,6 +10,7 @@ import { manualExpansionLabel, type ManualExpansionInput } from '../utils/manual
 import { formatLotEnd } from '../utils/print/format'
 import QualityCancelCountDialog from './QualityCancelCountDialog.vue'
 import QualityCountCell from './QualityCountCell.vue'
+import QualityDrawingDialog from './QualityDrawingDialog.vue'
 import QualityExpansionRoundDialog from './QualityExpansionRoundDialog.vue'
 import QualityLotEndDialog from './QualityLotEndDialog.vue'
 
@@ -40,7 +42,29 @@ const emit = defineEmits<{
   reorder: [items: QualityListRow[]]
   transfer: [item: QualityListRow]
   undoMerge: [item: QualityListRow]
+  refresh: []
 }>()
+
+const quantityRuns = useQualityQuantityRuns({
+  getIds: () => props.items.map((item) => item.id),
+  onFinished: () => emit('refresh'),
+})
+const drawingItem = ref<QualityListRow | null>(null)
+const quantityRetryError = ref('')
+const quantityRetryBusy = ref(false)
+
+async function retryQuantity(item: QualityListRow) {
+  if (quantityRetryBusy.value) return
+  quantityRetryBusy.value = true
+  quantityRetryError.value = ''
+  const result = await quantityRuns.retry(item.id)
+  quantityRetryBusy.value = false
+  if (!result.ok) {
+    quantityRetryError.value = result.message
+    return
+  }
+  closeMenuDialog()
+}
 
 const {
   displayItems,
@@ -82,7 +106,10 @@ function saveRange(item: QualityListRow) {
 }
 
 const menuDialogItem = ref<QualityListRow | null>(null)
-function openMenuDialog(item: QualityListRow) { menuDialogItem.value = item }
+function openMenuDialog(item: QualityListRow) {
+  quantityRetryError.value = ''
+  menuDialogItem.value = item
+}
 function closeMenuDialog() { menuDialogItem.value = null }
 
 const lotEndItem = ref<QualityListRow | null>(null)
@@ -278,7 +305,11 @@ const mobileCountRows: QualityCountColumn[][] = [
             <td class="td-center td-initial" :title="item.initial || ''">
               <span class="td-initial-text">{{ item.initial }}</span>
             </td>
-            <td class="td-center td-place" @click="emit('transfer', item)">
+            <td
+              class="td-center td-place"
+              :class="{ 'td-place--failed': quantityRuns.isFailed(item.id) && !quantityRuns.isRunning(item.id) }"
+              @click="emit('transfer', item)"
+            >
               {{ item.company }} {{ item.place }}{{ item.area ? ' ' + item.area : '' }}
               <span v-if="showAllRecords && item.testDate" class="place-date">{{ formatShortDate(item.testDate) }}</span>
             </td>
@@ -361,6 +392,8 @@ const mobileCountRows: QualityCountColumn[][] = [
       @save="saveCancelCount"
     />
 
+    <QualityDrawingDialog :item="drawingItem" @close="drawingItem = null" />
+
     <!-- 메뉴 다이얼로그 -->
     <div v-if="menuDialogItem" class="dialog-overlay" @click.self="closeMenuDialog">
       <div class="dialog-box">
@@ -375,6 +408,7 @@ const mobileCountRows: QualityCountColumn[][] = [
           <button type="button" class="da-btn da-btn--blue" @click="emit('edit', menuDialogItem); closeMenuDialog()">수정</button>
           <button type="button" class="da-btn da-btn--teal" @click="emit('notification', menuDialogItem); closeMenuDialog()">통보서</button>
           <button type="button" class="da-btn da-btn--purple" @click="emit('stamp', menuDialogItem); closeMenuDialog()">증지</button>
+          <button type="button" class="da-btn da-btn--slate" @click="drawingItem = menuDialogItem; closeMenuDialog()">도면</button>
           <button
             v-if="mergedIds?.has(menuDialogItem.id)"
             type="button"
@@ -383,8 +417,17 @@ const mobileCountRows: QualityCountColumn[][] = [
           >
             합치기 취소
           </button>
+          <button
+            type="button"
+            class="da-btn da-btn--sky"
+            :disabled="quantityRuns.isRunning(menuDialogItem.id) || quantityRetryBusy"
+            @click="retryQuantity(menuDialogItem)"
+          >
+            {{ quantityRuns.isRunning(menuDialogItem.id) ? '확인중' : '수량 재확인' }}
+          </button>
           <button type="button" class="da-btn da-btn--danger" @click="emit('delete', menuDialogItem); closeMenuDialog()">삭제</button>
         </div>
+        <p v-if="quantityRetryError" class="dialog-error">{{ quantityRetryError }}</p>
       </div>
     </div>
   </section>
@@ -684,6 +727,10 @@ const mobileCountRows: QualityCountColumn[][] = [
   color: #0f766e;
   font-weight: 800;
 }
+.qt tbody .td-place--failed {
+  color: #dc2626;
+  font-weight: 800;
+}
 
 /* ── 다이얼로그 ── */
 .dialog-overlay {
@@ -703,7 +750,7 @@ const mobileCountRows: QualityCountColumn[][] = [
   box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
   padding: 24px;
   width: 100%;
-  max-width: 300px;
+  max-width: 360px;
 }
 .dialog-header {
   display: flex;
@@ -733,8 +780,8 @@ const mobileCountRows: QualityCountColumn[][] = [
   flex-shrink: 0;
 }
 .dialog-actions {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
 }
 .da-btn {
@@ -760,6 +807,12 @@ const mobileCountRows: QualityCountColumn[][] = [
 .da-btn--purple:hover { background: #ddd6fe; }
 .da-btn--amber { background: #fef3c7; border-color: #fde68a; color: #92400e; }
 .da-btn--amber:hover { background: #fde68a; }
+.da-btn--slate { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+.da-btn--slate:hover { background: #e2e8f0; }
+.da-btn--sky { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+.da-btn--sky:hover { background: #bae6fd; }
+.da-btn:disabled { cursor: default; opacity: 0.55; }
+.dialog-error { margin: 10px 0 0; color: #dc2626; font-size: 13px; font-weight: 700; }
 .da-btn--danger { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
 .da-btn--danger:hover { background: #fecaca; }
 

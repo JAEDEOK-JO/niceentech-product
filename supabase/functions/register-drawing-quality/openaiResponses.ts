@@ -1,5 +1,5 @@
-export const QUANTITY_MODEL = 'gpt-6.1-terra'
-export const QUANTITY_REASONING_EFFORT = 'max'
+export const QUANTITY_MODEL = 'gpt-6.2-sol'
+export const QUANTITY_REASONING_EFFORT = 'high'
 
 const RESPONSES_URL = 'https://api.openai.com/v1/responses'
 const MAX_OUTPUT_TOKENS = 64_000
@@ -121,4 +121,45 @@ export async function readBackgroundResponse(responseId: string): Promise<Respon
   const incomplete = payload.incomplete_details as { reason?: string } | null
   const reason = incomplete?.reason ?? error?.code ?? status
   return { state: 'failed', reason: `openai_${status}:${reason}`, usage: payload.usage }
+}
+
+export async function cancelBackgroundResponse(responseId: string) {
+  try {
+    await fetch(`${RESPONSES_URL}/${encodeURIComponent(responseId)}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey()}` },
+    })
+  } catch {
+    // 이미 끝났거나 취소된 응답이면 무시한다.
+  }
+}
+
+// 이미지 없이 글만 보내고 바로 결과를 받는다.
+export async function requestJson(options: { prompt: string; schemaName: string; schema: JsonSchema }) {
+  const response = await fetch(RESPONSES_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey()}`,
+      'Content-Type': 'application/json',
+    },
+    signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({
+      model: QUANTITY_MODEL,
+      reasoning: { effort: 'medium' },
+      store: false,
+      max_output_tokens: 16_000,
+      input: [{ role: 'user', content: [{ type: 'input_text', text: options.prompt }] }],
+      text: {
+        format: { type: 'json_schema', name: options.schemaName, strict: true, schema: options.schema },
+      },
+    }),
+  })
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    throw new Error(`openai_request_${response.status}:${detail.slice(0, 200)}`)
+  }
+  const payload = (await response.json()) as Record<string, unknown>
+  const text = readOutputText(payload)
+  if (!text) throw new Error('openai_empty')
+  return JSON.parse(text) as Record<string, unknown>
 }

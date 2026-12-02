@@ -9,7 +9,17 @@ export type SharedNote = {
 
 export type PipeRecordInput = Record<string, unknown>
 
-export function buildSurveyPrompt(pageCount: number) {
+// 사람이 가르친 판독 규칙. 기본 규칙과 다르면 이 규칙을 따른다.
+function learnedRules(rules: string[]) {
+  if (rules.length === 0) return ''
+  return `
+
+[현장에서 확인된 판독 규칙]
+아래 규칙은 이전 판독에서 틀리거나 확정하지 못한 부분을 사람이 확인해 정한 것이다. 위 규칙과 다르면 아래 규칙을 따른다.
+${rules.map((rule) => `- ${rule}`).join('\n')}`
+}
+
+export function buildSurveyPrompt(pageCount: number, rules: string[] = []) {
   return `첨부한 PDF는 배관 제작 도면 ${pageCount}페이지 전체다. 이번 단계에서는 파이프 수량을 세지 않는다.
 
 모든 페이지를 처음부터 끝까지 확인하고 다음 두 가지만 정리한다.
@@ -18,7 +28,7 @@ export function buildSurveyPrompt(pageCount: number) {
 
 2. shared_notes: 다른 페이지의 판독에 필요한 수량표, 층별 SET 표, EA 표기, 공통 작업 지시를 원문 그대로 옮긴다. 각 항목이 적용되는 페이지 번호(applies_to_pages)와 적용 범위(scope)를 적는다. 표가 적힌 페이지에만 적용되는 내용도 기록한다. 없으면 빈 배열이다.
 
-${PIPE_RULES}
+${PIPE_RULES}${learnedRules(rules)}
 
 JSON 객체 하나만 반환한다.`
 }
@@ -30,7 +40,7 @@ function formatNotes(notes: SharedNote[]) {
     .join('\n')
 }
 
-export function buildPagePrompt(options: { pageNo: number; pageCount: number; notes: SharedNote[] }) {
+export function buildPagePrompt(options: { pageNo: number; pageCount: number; notes: SharedNote[]; rules?: string[] }) {
   return `첨부한 PDF는 원본 도면 ${options.pageCount}페이지 중 ${options.pageNo}페이지 한 장이다. 이 페이지의 파이프를 판독해 기록한다.
 
 [다른 페이지에서 확인된 수량표·공통 지시]
@@ -44,7 +54,7 @@ page에는 다음을 기록한다.
 - quantity_notes: 이 페이지에 적힌 수량표·SET·EA 표기 원문과 적용 범위
 - fully_read: 페이지의 모든 상세도를 끝까지 판독했으면 true. 잘리거나 흐려서 읽지 못한 부분이 있으면 false와 unread_reason
 
-${PIPE_RULES}
+${PIPE_RULES}${learnedRules(options.rules ?? [])}
 
 ${RECORD_RULES}
 
@@ -55,6 +65,7 @@ export function buildZoomPrompt(options: {
   pageNo: number
   record: PipeRecordInput
   quantityNotes: string
+  rules?: string[]
 }) {
   return `첨부한 PDF는 원본 도면 ${options.pageNo}페이지의 일부를 확대한 것이다. 앞선 판독에서 아래 기록을 확정하지 못했다.
 
@@ -68,7 +79,7 @@ ${options.quantityNotes || '없음'}
 
 확대된 영역 밖의 수량표는 위에 적힌 표기만 사용한다. region은 원본 기록의 값을 그대로 둔다.
 
-${PIPE_RULES}
+${PIPE_RULES}${learnedRules(options.rules ?? [])}
 
 ${RECORD_RULES}
 

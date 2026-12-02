@@ -82,3 +82,17 @@ export async function insertQualityList(
   if (response.error) throw new Error(response.error.message)
   return Number(response.data.id)
 }
+
+export async function updateQualityQuantities(
+  supabase: SupabaseClient,
+  qualityListId: number,
+  quantities: DrawingQuantities,
+) {
+  const response = await supabase
+    .from('quality_list')
+    .update({ ...quantities, totalH: totalQuantity(quantities), print: hasMainPipe(quantities) })
+    .eq('id', qualityListId)
+    .select('id')
+  if (response.error) throw new Error(response.error.message)
+  return (response.data?.length ?? 0) > 0
+}

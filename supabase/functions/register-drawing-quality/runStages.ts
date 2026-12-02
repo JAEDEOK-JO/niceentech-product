@@ -7,6 +7,12 @@ const MIN_REGION_SPAN = 0.01
 
 const asText = (value: unknown) => String(value ?? '').trim()
 
+function taskFailureText(task: QuantityTask) {
+  if (task.state !== 'failed' || task.error === 'openai_stale') return '시간 초과'
+  if (String(task.error ?? '').startsWith('openai_')) return 'AI 응답 오류'
+  return '판독 실패'
+}
+
 export function initialPages(pageCount: number): PageEntry[] {
   return Array.from({ length: pageCount }, (_, index) => ({
     pdf_page: index + 1,
@@ -62,7 +68,7 @@ export function collectPageResults(run: QuantityRun, pageTasks: QuantityTask[]) 
 
     if (task.state !== 'done' || !task.result) {
       page.state = 'failed'
-      page.unread_reason = task.error ?? '판독 실패'
+      page.unread_reason = taskFailureText(task)
       continue
     }
 

@@ -17,6 +17,7 @@ import ProductionPlanClickHistoryDialog from '@/features/main/click-history/Prod
 import { vVirtualKeyboard } from '@/features/virtual-keyboard/directives/vVirtualKeyboard'
 import { scheduleDrawingQualityCheck } from '@/features/main/drawing-quality/drawingQualityCheck'
 import { restoreDrawingQualityStatuses } from '@/features/main/drawing-quality/drawingQualityRestore'
+import { loadDrawingQuantityMarks } from '@/features/main/drawing-quality/drawingQuantityMarks'
 import { productionPlanSearchActive, productionPlanSearchSignal } from '@/features/main/productionPlanSearchBridge'
 import { drawingQualityStatuses } from '@/features/main/drawing-quality/drawingQualityStatus'
 import DrawingQuantityStatusList from '@/features/main/drawing-quality/DrawingQuantityStatusList.vue'
@@ -198,8 +199,16 @@ watch(
   () => props.groupedRows,
   (groups) => {
     void restoreDrawingQualityStatuses(groups)
+    void loadDrawingQuantityMarks(groups)
   },
   { immediate: true },
+)
+
+watch(
+  () => drawingQualityStatuses.map((item) => `${item.id}:${item.state}`).join('|'),
+  () => {
+    void loadDrawingQuantityMarks(props.groupedRows)
+  },
 )
 
 watch(

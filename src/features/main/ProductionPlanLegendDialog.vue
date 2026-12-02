@@ -6,7 +6,8 @@ defineProps({
 const emit = defineEmits(['close'])
 
 const badges = [
-  { label: '증지만듦', className: 'border-yellow-300 bg-yellow-200 text-yellow-900' },
+  { label: '수량파악 완료', className: 'border-yellow-300 bg-yellow-200 text-yellow-900' },
+  { label: '수량파악 실패', className: 'border-red-400 bg-red-300 text-red-950' },
   { label: '배포확인', className: 'border-blue-300 bg-blue-300 text-blue-950' },
   { label: '산출완료', className: 'border-lime-200 bg-lime-100 text-lime-900' },
   { label: '도면배포', className: 'border-slate-300 bg-slate-100 text-slate-700' },

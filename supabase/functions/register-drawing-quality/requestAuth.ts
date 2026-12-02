@@ -29,3 +29,12 @@ export async function isActiveMember(supabase: SupabaseClient, req: Request) {
   const spmtOnly = ['spmt', 'spmt_admin'].includes(String(profile?.role ?? ''))
   return profile?.activate === true && !spmtOnly
 }
+
+export async function requestUser(supabase: SupabaseClient, req: Request) {
+  const token = String(req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+  if (!token) return null
+  const { data } = await supabase.auth.getUser(token)
+  if (!data.user) return null
+  const { data: profile } = await supabase.from('profiles').select('name').eq('id', data.user.id).maybeSingle()
+  return { id: data.user.id, name: String(profile?.name ?? '').trim() || null }
+}
