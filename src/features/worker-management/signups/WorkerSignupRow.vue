@@ -19,7 +19,9 @@ watch(
   () => props.item,
   (item) => {
     name.value = item?.name || ''
-    department.value = normalizeWorkerDepartment(item?.assigned_department) || item?.assigned_department || ''
+    department.value = item?.isWorker === false
+      ? item?.department || ''
+      : normalizeWorkerDepartment(item?.assigned_department) || item?.assigned_department || ''
     clockId.value = item?.employee_code || ''
     leave.value = Number(item?.remainingAnnualLeave ?? 0)
   },

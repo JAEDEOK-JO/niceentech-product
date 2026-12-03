@@ -84,7 +84,21 @@ Deno.serve(async (req) => {
       .select('id,role')
       .eq('id', id)
       .maybeSingle()
-    if (String(target?.role ?? '') !== '작업자') return json({ error: 'not_found' }, 404)
+    const targetRole = String(target?.role ?? '')
+    // 다른 최고관리자와 SPMT 전용 계정은 여기서 지우지 않는다
+    if (!target || ['super_admin', 'spmt', 'spmt_admin'].includes(targetRole)) return json({ error: 'not_found' }, 404)
+
+    // 지울 수 없는 기록(메신저, 공지, 공정 요청)이 있으면 막는다
+    const blockers = await Promise.all([
+      supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('sender_id', id),
+      supabase.from('chat_rooms').select('id', { count: 'exact', head: true }).eq('owner_id', id),
+      supabase.from('worker_notices').select('id', { count: 'exact', head: true }).eq('created_by', id),
+      supabase
+        .from('process_issue_requests')
+        .select('id', { count: 'exact', head: true })
+        .or(`assigned_user_id.eq.${id},requester_user_id.eq.${id},resolved_by_user_id.eq.${id}`),
+    ])
+    if (blockers.some((result) => (result.count ?? 0) > 0)) return json({ error: 'has_records' }, 409)
 
     await supabase.from('worker_reward_reports').update({ reviewed_by: null }).eq('reviewed_by', id)
     // 작업시간 기록은 남기고 작업자 계정과의 연결만 끊는다

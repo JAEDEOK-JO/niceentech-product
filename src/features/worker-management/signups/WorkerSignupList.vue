@@ -1,15 +1,30 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useDialog } from '@/composables/useDialog'
 import { WORKER_DEPARTMENTS } from '@/features/worker/workerDepartmentOptions'
 import WorkerClockMatch from './WorkerClockMatch.vue'
 import WorkerSignupRow from './WorkerSignupRow.vue'
 import { saveWorkerLeave } from './workerAnnualLeave'
-import { approveWorkerSignup, deleteWorkerSignup, fetchWorkerSignups, updateWorkerSignup } from './workerSignup.service'
+import {
+  approveStaffAccount,
+  approveWorkerSignup,
+  deleteWorkerSignup,
+  fetchAllAccounts,
+  updateStaffAccount,
+  updateWorkerSignup,
+} from './workerSignup.service'
 
 const { confirm } = useDialog()
 const items = ref([])
-const departments = WORKER_DEPARTMENTS
+const workers = computed(() => items.value.filter((item) => item.isWorker))
+const departments = computed(() => {
+  const names = new Set(WORKER_DEPARTMENTS)
+  for (const item of items.value) {
+    const name = String(item.isWorker ? '' : item.department ?? '').trim()
+    if (name) names.add(name)
+  }
+  return [...names]
+})
 const loading = ref(false)
 const savingId = ref('')
 const message = ref('')
@@ -22,7 +37,7 @@ async function load() {
   loading.value = true
   message.value = ''
   try {
-    items.value = await fetchWorkerSignups()
+    items.value = await fetchAllAccounts()
   } catch {
     items.value = []
     message.value = '불러오지 못했습니다.'
@@ -35,7 +50,7 @@ async function handleApprove(item) {
   if (savingId.value || item.activate) return
   savingId.value = item.id
   message.value = ''
-  const result = await approveWorkerSignup(item.id)
+  const result = item.isWorker === false ? await approveStaffAccount(item.id) : await approveWorkerSignup(item.id)
   savingId.value = ''
   if (!result.ok) {
     message.value = result.message
@@ -52,14 +67,17 @@ async function handleSave(payload) {
   }
   savingId.value = payload.id
   message.value = ''
-  const result = await updateWorkerSignup(payload.id, payload)
+  const target = items.value.find((row) => row.id === payload.id)
+  const result = target?.isWorker === false
+    ? await updateStaffAccount(payload.id, payload)
+    : await updateWorkerSignup(payload.id, payload)
   if (!result.ok) {
     savingId.value = ''
     message.value = result.message
     return
   }
   const leave = await saveWorkerLeave(
-    { ...payload, assigned_department: payload.assignedDepartment },
+    { ...payload, assigned_department: payload.assignedDepartment || target?.department },
     payload.remainingAnnualLeave,
   )
   savingId.value = ''
@@ -71,6 +89,7 @@ async function handleSave(payload) {
   if (!item) return
   item.name = result.item.name
   item.assigned_department = result.item.assigned_department
+  if (item.isWorker === false) item.department = result.item.department
   item.employee_code = result.item.employee_code
   item.remainingAnnualLeave = leave.remainingAnnualLeave
 }
@@ -97,7 +116,7 @@ onMounted(load)
   <section>
     <p v-if="loading" class="py-14 text-center text-sm text-slate-400">불러오는 중...</p>
     <template v-else>
-      <WorkerClockMatch :workers="items" @saved="load" />
+      <WorkerClockMatch :workers="workers" @saved="load" />
       <p v-if="message" class="mb-3 text-center text-sm font-bold text-red-500">{{ message }}</p>
       <p v-if="items.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-white py-14 text-center text-sm text-slate-400">없음</p>
       <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">

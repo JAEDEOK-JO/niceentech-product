@@ -138,12 +138,11 @@ function labelOfTime(value: string) {
 }
 
 function badgeClass(department: string) {
-  if (department === '메인관') return 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+  if (department === '생산부' || department === '메인관') return 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
   if (department === '가지관') return 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
-  if (department === '나사') return 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
-  if (department === '용접') return 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+  if (department === '나사부' || department === '나사') return 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
+  if (department === '용접부' || department === '용접') return 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
   if (department === 'CNC') return 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100'
-  if (department === '지게차') return 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
   return 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
 }
 
