@@ -87,6 +87,9 @@ Deno.serve(async (req) => {
     if (String(target?.role ?? '') !== '작업자') return json({ error: 'not_found' }, 404)
 
     await supabase.from('worker_reward_reports').update({ reviewed_by: null }).eq('reviewed_by', id)
+    // 작업시간 기록은 남기고 작업자 계정과의 연결만 끊는다
+    const { error: hoursError } = await supabase.from('daily_work_hours').update({ profile_id: null }).eq('profile_id', id)
+    if (hoursError) return json({ error: 'delete_failed' }, 500)
     const { error: deleteError } = await supabase.auth.admin.deleteUser(id)
     if (deleteError) return json({ error: 'delete_failed' }, 500)
     return json({ ok: true })
