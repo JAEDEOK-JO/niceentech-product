@@ -124,9 +124,9 @@ watch(
 const { confirm, alert } = useDialog()
 const isRootAdminUser = computed(() => isRootAdmin(profile.value?.role))
 const isSuperAdminUser = computed(() => isSuperAdmin(profile.value?.role))
-const canManagePending = computed(() => canManageAttendancePending(currentUserName.value))
-const userCanGyeongyu = computed(() => canGyeongyuApprove(currentUserName.value))
-const userCanFinal = computed(() => canFinalApprove(currentUserName.value))
+const canManagePending = computed(() => canManageAttendancePending(profile.value?.role))
+const userCanGyeongyu = computed(() => canGyeongyuApprove(profile.value?.role))
+const userCanFinal = computed(() => canFinalApprove(profile.value?.role))
 
 function userCanDeptHeadApprove(item: AttendanceRequest) {
   return canDeptHeadApproveItem(currentUserName.value, profile.value?.role, item.department)
@@ -326,7 +326,7 @@ const formVisible = ref(false)
 const formLoading = ref(false)
 const isEditForm = ref(false)
 const isReapplyForm = ref(false)
-const userUsesReapply = computed(() => usesAttendanceReapply(currentUserName.value))
+const userUsesReapply = computed(() => usesAttendanceReapply(profile.value?.role))
 const editTargetId = ref<number | null>(null)
 const formData = ref<AttendanceFormState>(createEmptyForm())
 const hideFormEmployeeSelector = ref(false)
@@ -784,7 +784,7 @@ async function ensureApprovalAccess(allowed: boolean): Promise<boolean> {
 
 // ─── 대표 최종 승인 ────────────────────────────────────────────────────────────
 async function handleDaepyoApprove(item: AttendanceRequest) {
-  if (!await ensureApprovalAccess(canFinalApprove(currentUserName.value))) return
+  if (!await ensureApprovalAccess(canFinalApprove(profile.value?.role))) return
   if (!isFinalApprovalPending(item)) {
     showToast('경유 승인 후 최종 승인할 수 있습니다.', 'error')
     return
@@ -802,7 +802,7 @@ async function handleDaepyoApprove(item: AttendanceRequest) {
 
 // ─── 경유 ──────────────────────────────────────────────────────────────────────
 async function handleGyeongyu(item: AttendanceRequest) {
-  if (!await ensureApprovalAccess(canGyeongyuApprove(currentUserName.value))) return
+  if (!await ensureApprovalAccess(canGyeongyuApprove(profile.value?.role))) return
   if (!isGyeongyuPending(item)) {
     showToast('경유 대기 상태에서만 경유 처리할 수 있습니다.', 'error')
     return

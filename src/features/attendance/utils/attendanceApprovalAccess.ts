@@ -1,9 +1,7 @@
-import { CAPABILITY } from '@/features/access/capabilityCatalog'
-import { capabilitiesReady, hasOwnCapability, ownAttendanceScopes } from '@/features/access/userCapabilityStore'
+import { capabilitiesReady, ownAttendanceScopes } from '@/features/access/userCapabilityStore'
+import { isSuperAdmin } from '@/utils/adminAccess'
 
 const DEPT_HEAD_NAME = '조재덕'
-const GYEONGYU_NAME = '이지형'
-const FINAL_NAME = '이용필'
 const SCOPED_ATTENDANCE_ADMIN_ROLE = '관리자'
 
 /** 관리자 이름별 근태 신청 조회·부서장 승인 범위 */
@@ -51,9 +49,9 @@ export function getScopedAttendanceDepartments(
   return SCOPED_ATTENDANCE_DEPARTMENTS[normalizeName(userName)] ?? null
 }
 
-export function canDeptHeadApprove(userName: string): boolean {
-  if (capabilitiesReady.value) return hasOwnCapability(CAPABILITY.attendanceDeptHead)
-  return normalizeName(userName) === DEPT_HEAD_NAME
+/** 부서장·경유·최종 승인은 super_admin 역할이 모두 한다 */
+export function canDeptHeadApprove(role: string | null | undefined): boolean {
+  return isSuperAdmin(role)
 }
 
 export function canDeptHeadApproveItem(
@@ -61,36 +59,26 @@ export function canDeptHeadApproveItem(
   role: string | null | undefined,
   department: string,
 ): boolean {
-  if (canDeptHeadApprove(userName)) return true
+  if (canDeptHeadApprove(role)) return true
   const scope = getScopedAttendanceDepartments(role, userName)
   if (!scope) return false
   return scope.includes(normalizeName(department))
 }
 
-export function canGyeongyuApprove(userName: string): boolean {
-  if (capabilitiesReady.value) return hasOwnCapability(CAPABILITY.attendanceGyeongyu)
-  const name = normalizeName(userName)
-  return name === GYEONGYU_NAME || name === DEPT_HEAD_NAME
+export function canGyeongyuApprove(role: string | null | undefined): boolean {
+  return isSuperAdmin(role)
 }
 
-export function canFinalApprove(userName: string): boolean {
-  if (capabilitiesReady.value) return hasOwnCapability(CAPABILITY.attendanceFinal)
-  const name = normalizeName(userName)
-  return name === FINAL_NAME || name === DEPT_HEAD_NAME
+export function canFinalApprove(role: string | null | undefined): boolean {
+  return isSuperAdmin(role)
 }
 
-export function usesAttendanceReapply(userName: string): boolean {
-  if (capabilitiesReady.value) {
-    return !hasOwnCapability(CAPABILITY.attendanceDeptHead)
-      && !hasOwnCapability(CAPABILITY.attendanceGyeongyu)
-      && !hasOwnCapability(CAPABILITY.attendanceFinal)
-  }
-  const name = normalizeName(userName)
-  return name !== GYEONGYU_NAME && name !== DEPT_HEAD_NAME && name !== FINAL_NAME
+export function usesAttendanceReapply(role: string | null | undefined): boolean {
+  return !isSuperAdmin(role)
 }
 
-export function canManageAttendancePending(userName: string): boolean {
-  return canDeptHeadApprove(userName)
+export function canManageAttendancePending(role: string | null | undefined): boolean {
+  return canDeptHeadApprove(role)
 }
 
 /** 해당 상태로 바꿀 수 있는지. 반려 복구 드롭다운과 같은 기준 */
@@ -102,8 +90,8 @@ export function canSetAttendanceStatus(
 ): boolean {
   const next = normalizeName(status)
   if (next === '대기중') return canDeptHeadApproveItem(userName, role, department)
-  if (next === '경유대기' || next === '부서장승인') return canGyeongyuApprove(userName)
-  if (next === '최종대기') return canFinalApprove(userName)
+  if (next === '경유대기' || next === '부서장승인') return canGyeongyuApprove(role)
+  if (next === '최종대기') return canFinalApprove(role)
   return false
 }
 
