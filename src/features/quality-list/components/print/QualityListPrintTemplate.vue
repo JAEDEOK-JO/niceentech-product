@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { QUALITY_COUNT_COLUMNS } from '../../utils/countColumns'
 import { manualExpansionLabel } from '../../utils/manualExpansion'
-import { chunkQualityListPages, qualityListPageOffset } from '../../utils/print/listPages'
+import { chunkQualityListPages, qualityListPageOffset, type QualityListPageSizes } from '../../utils/print/listPages'
 import type { QualityListRow } from '../../types/quality'
 
 const props = defineProps<{
@@ -11,9 +11,10 @@ const props = defineProps<{
   total: number
   active: boolean
   showDate: boolean
+  pageSizes: QualityListPageSizes
 }>()
 
-const pages = computed(() => chunkQualityListPages(props.items))
+const pages = computed(() => chunkQualityListPages(props.items, props.pageSizes))
 
 function lotRoundStyle(round: string) {
   if (round === '2차') return { color: '#ea580c' }
@@ -71,7 +72,7 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
             <td colspan="15">검수리스트가 없습니다.</td>
           </tr>
           <tr v-for="(item, index) in page" :key="item.id">
-            <td class="quality-print-n">{{ qualityListPageOffset(pageIndex) + index + 1 }}</td>
+            <td class="quality-print-n">{{ qualityListPageOffset(pageIndex, pageSizes) + index + 1 }}</td>
             <td class="quality-print-initial">
               <span class="quality-print-initial-text">{{ item.initial }}</span>
             </td>
@@ -239,14 +240,14 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
   }
 
   .quality-print-table tbody tr {
-    height: 40px;
+    height: 34px;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
   .quality-print-table tbody td {
-    height: 40px;
-    max-height: 40px;
+    height: 34px;
+    max-height: 34px;
     overflow: hidden;
   }
 
@@ -366,7 +367,7 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
 
   .quality-print-count {
     display: flex;
-    height: 40px;
+    height: 34px;
     flex-direction: column;
     align-items: center;
     justify-content: center;

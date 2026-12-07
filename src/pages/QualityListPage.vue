@@ -11,7 +11,8 @@ import MainPipeGroupingDialog from '@/features/quality-list/components/print/Mai
 import MainPipePrintTemplate from '@/features/quality-list/components/print/MainPipePrintTemplate.vue'
 import BranchPipePrintTemplate from '@/features/quality-list/components/print/BranchPipePrintTemplate.vue'
 import QualityListPrintTemplate from '@/features/quality-list/components/print/QualityListPrintTemplate.vue'
-import { printCurrentPage } from '@/features/printing/pagePrint'
+import { DEFAULT_PRINT_OPTIONS, printCurrentPage } from '@/features/printing/pagePrint'
+import { qualityListPageSizes, type QualityListPageOptions } from '@/features/quality-list/utils/print/listPages'
 import { useDialog } from '@/composables/useDialog'
 
 const { confirm, alert } = useDialog()
@@ -108,10 +109,20 @@ const printTotal = computed(() =>
 
 const mainPipePages = computed(() => chunkMainPipePages(mainPipeCards.value))
 const branchPipePages = computed(() => chunkBranchPipePages(branchPipeItems.value))
+const LIST_PRINT_MARGIN_MM = 6
+function listPageSizesFor(options: QualityListPageOptions = {}) {
+  return qualityListPageSizes({
+    ...DEFAULT_PRINT_OPTIONS,
+    ...options,
+    marginMm: LIST_PRINT_MARGIN_MM,
+    applyScale: Boolean(window.electronAPI?.printReport),
+  })
+}
+const listPageSizes = ref(listPageSizesFor())
 const printDefaultLandscape = computed(() => printMode.value !== 'main')
 const printMargin = computed(() => {
   if (printMode.value === 'main') return '16mm'
-  return '6mm'
+  return `${LIST_PRINT_MARGIN_MM}mm`
 })
 
 function testDate() {
@@ -527,8 +538,9 @@ async function handleBranchPipePrint() {
   openPrintSettings()
 }
 
-async function printQualityListPage(options = {}) {
+async function printQualityListPage(options: QualityListPageOptions = {}) {
   isPrintSettingsOpen.value = false
+  if (printMode.value === 'list') listPageSizes.value = listPageSizesFor(options)
   await printCurrentPage(isPrinting, options, { margin: printMargin.value })
 }
 
@@ -627,6 +639,7 @@ onBeforeUnmount(() => {
       :total="printTotal"
       :active="printMode === 'list'"
       :show-date="showAllRecords"
+      :page-sizes="listPageSizes"
     />
 
     <MainPipePrintTemplate :pages="mainPipePages" :active="printMode === 'main'" />
