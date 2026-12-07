@@ -64,5 +64,5 @@ export function getFinalApproverDisplayName(item: AttendanceRequest): string | n
   if (item.status !== ATTENDANCE_WORKFLOW_STATUS.APPROVED) return null
   if (item.daepyoBy) return item.daepyoBy
   if (!item.approvedBy) return null
-  return getDeptHeadDisplayName(item.department)
+  return getDeptHeadDisplayName(item.department, item.approvedAt)
 }

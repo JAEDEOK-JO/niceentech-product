@@ -24,7 +24,6 @@ const labels: Record<string, string> = {
   drawing_quantity_tasks: '도면 수량 분석 작업',
   drawing_telegram_notifications: '도면 알림 발송',
   employee_option_settings: '직원 옵션',
-  employees: '근태관리 직원',
   fitting_types: '부속 규격',
   inventory_company_material_items: '입출고 회사 자재',
   inventory_material_items: '입출고 자재',
@@ -87,7 +86,7 @@ export function screenRules() {
 - 몇 줄, 구역 몇 개, 리스트 몇 개라고 물을 때만 count 를 쓰고 결과는 구역이라고 부른다.
 - 설계부 도면 배포, 요일별 배포 헤드수, 배포율, 배포 비중은 product_list 다.
 - 검수 증지, 증지 수량, 검수 합계는 quality_list 의 "totalH" 를 sum 한다. 화면 증지는 a32 a40 a50 a65 m65 m80 m100 m125 m150 m200 이다.
-- 근태에서 연차 몇 번은 attendance_requests 다. user_name 으로 사람을 찾고 leave_type 이 연차, 반차(오전), 반차(오후) 인 신청 건수를 센다. 종류와 status 를 함께 말한다. 이번 달은 start_date 와 end_date 가 그 달과 겹치는 신청이다. status 가 반려인 것은 뺀다. 연차 잔여와 총일수는 attendance_annual_quota 의 total_days, used_days 와 employees 의 remaining_annual_leave_count 다.
+- 근태에서 연차 몇 번은 attendance_requests 다. user_name 으로 사람을 찾고 leave_type 이 연차, 반차(오전), 반차(오후) 인 신청 건수를 센다. 종류와 status 를 함께 말한다. 이번 달은 start_date 와 end_date 가 그 달과 겹치는 신청이다. status 가 반려인 것은 뺀다. 연차 잔여와 총일수는 attendance_annual_quota 의 total_days, used_days 다. 남은 연차는 total_days - used_days 다. 입사일·국적·구분(is_full_time)·귀국휴가는 profiles 에 있다.
 - 출퇴근은 attendance_logs 의 raw_name, work_date, clock_in, clock_out 이다.
 - 회사는 company_list, 출하일정은 shipment_schedule, 출하명세서는 issued_transaction_statements, 입출고는 inventory_transactions 와 inventory_transactions_pipe, inventory_transactions_fitting, 용접일정은 welding_inspections 와 product_list 의 welding_schedule_date, 메신저는 chat_rooms 와 chat_messages 다.
 - 출하 관련 질문은 생산계획표와 출하일정을 함께 본다. 어디까지 출하됐는지, 남은 구역은 product_list 의 shipment 다. true 면 출하된 구역, false 면 아직이다. company, place, area, head, hole, groove, shipment 을 고른다. shipment 를 글자와 비교하지 않는다.

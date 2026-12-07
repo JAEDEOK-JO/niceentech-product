@@ -18,10 +18,23 @@ function failed(error, fallback) {
   return { ok: false, message: fallback }
 }
 
+const DETAIL_COLUMNS = 'nationality,hire_date,is_full_time,home_leave_start,home_leave_end'
+
+// 국적·입사일·구분·귀국휴가
+function detailFields(payload) {
+  return {
+    nationality: payload.nationality || null,
+    hire_date: payload.hireDate || null,
+    is_full_time: payload.isFullTime !== false,
+    home_leave_start: payload.homeLeaveStart || null,
+    home_leave_end: payload.homeLeaveEnd || null,
+  }
+}
+
 export async function fetchWorkerSignups() {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id,name,email,assigned_department,activate,created_at,employee_code')
+    .select(`id,name,email,assigned_department,activate,created_at,employee_code,${DETAIL_COLUMNS}`)
     .eq('role', PROFILE_ROLES.worker)
     .order('created_at', { ascending: false })
 
@@ -37,7 +50,7 @@ export async function fetchAllAccounts() {
     fetchWorkerSignups(),
     supabase
       .from('profiles')
-      .select('id,name,email,department,activate,created_at,employee_code,role')
+      .select(`id,name,email,department,activate,created_at,employee_code,role,${DETAIL_COLUMNS}`)
       .not('role', 'in', `(${HIDDEN_ROLES.map((role) => `"${role}"`).join(',')})`),
   ])
   if (others.error) throw others.error
@@ -46,16 +59,47 @@ export async function fetchAllAccounts() {
     || String(left.name ?? '').localeCompare(String(right.name ?? ''), 'ko'),
   )
   const staff = (await attachWorkerLeave(sorted)).map((row) => ({ ...row, isWorker: false }))
+  const lastSignIns = await fetchLastSignIns()
   return [...workers.map((row) => ({ ...row, isWorker: true })), ...staff]
+    .map((row) => ({ ...row, lastSignInAt: lastSignIns.get(row.id) ?? null }))
 }
 
-export async function updateStaffAccount(id, { name, assignedDepartment, employeeCode }) {
+// 계정별 최근 로그인 (super_admin 전용 DB 함수). 못 읽으면 빈 값
+async function fetchLastSignIns() {
+  const { data, error } = await supabase.rpc('account_last_sign_ins')
+  if (error) return new Map()
+  return new Map((data ?? []).map((row) => [row.id, row.last_sign_in_at]))
+}
+
+const nameKey = (name) => String(name ?? '').replaceAll(' ', '').trim()
+
+// 이름이 같은 계정 중 가장 최근에 로그인한 계정만 남기고 나머지를 고른다
+export function staleDuplicateIds(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const key = nameKey(row.name)
+    if (!key) continue
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  const ids = new Set()
+  for (const group of groups.values()) {
+    // 로그인 기록을 못 읽었으면 남길 계정을 정할 수 없으니 건너뛴다
+    if (group.length < 2 || !group.some((row) => row.lastSignInAt)) continue
+    const sorted = [...group].sort((left, right) =>
+      String(right.lastSignInAt ?? '').localeCompare(String(left.lastSignInAt ?? '')))
+    for (const row of sorted.slice(1)) ids.add(row.id)
+  }
+  return ids
+}
+
+export async function updateStaffAccount(id, payload) {
+  const { name, assignedDepartment, employeeCode } = payload
   const { data, error } = await supabase
     .from('profiles')
-    .update({ name, department: assignedDepartment || null, employee_code: normalizeClockId(employeeCode) })
+    .update({ name, department: assignedDepartment || null, employee_code: normalizeClockId(employeeCode), ...detailFields(payload) })
     .eq('id', id)
     .neq('role', PROFILE_ROLES.worker)
-    .select('id,name,department,employee_code')
+    .select(`id,name,department,employee_code,${DETAIL_COLUMNS}`)
 
   if (error?.code === '23505') return { ok: false, message: '이미 있는 사번입니다.' }
   if (error || !data?.length) return { ok: false, message: '저장에 실패했습니다.' }
@@ -88,7 +132,8 @@ export async function approveWorkerSignup(id) {
   return { ok: true }
 }
 
-export async function updateWorkerSignup(id, { name, assignedDepartment, employeeCode }) {
+export async function updateWorkerSignup(id, payload) {
+  const { name, assignedDepartment, employeeCode } = payload
   const { data, error } = await supabase
     .from('profiles')
     .update({
@@ -96,10 +141,11 @@ export async function updateWorkerSignup(id, { name, assignedDepartment, employe
       assigned_department: assignedDepartment || null,
       department: assignedDepartment || null,
       employee_code: normalizeClockId(employeeCode),
+      ...detailFields(payload),
     })
     .eq('id', id)
     .eq('role', PROFILE_ROLES.worker)
-    .select('id,name,assigned_department,employee_code')
+    .select(`id,name,assigned_department,employee_code,${DETAIL_COLUMNS}`)
 
   if (error?.code === '23505') return { ok: false, message: '이미 있는 사번입니다.' }
   if (error || !data?.length) return { ok: false, message: '저장에 실패했습니다.' }

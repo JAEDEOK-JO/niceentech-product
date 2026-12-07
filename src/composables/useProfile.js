@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { loadOwnCapabilities } from '@/features/access/userCapabilityStore'
+import { loadAttendanceSigners } from '@/features/attendance/utils/attendanceSignerStore'
 import { supabase } from '@/lib/supabase'
 
 export function useProfile(session) {
@@ -27,7 +28,7 @@ export function useProfile(session) {
       return
     }
 
-    await loadOwnCapabilities(session.value.user.id)
+    await Promise.all([loadOwnCapabilities(session.value.user.id), loadAttendanceSigners()])
     profile.value = {
       ...data,
       role: data?.role || '일반',

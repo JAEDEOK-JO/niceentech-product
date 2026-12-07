@@ -5,6 +5,7 @@ export interface AttendancePerson {
   assignedDepartment: string
   remainingAnnualLeaveCount: number
   isFullTime: boolean
+  nationality?: string
   hireDate: string | null
   homeLeaveStart: string | null
   homeLeaveEnd: string | null

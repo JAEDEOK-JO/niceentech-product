@@ -3,7 +3,6 @@ import { supabase } from '@/lib/supabase'
 import {
   mapAttendanceRequest,
   mapAnnualQuota,
-  mapEmployee,
   mapDailyWorkHour,
   type AttendanceFilters,
   type AttendanceFormState,
@@ -11,10 +10,8 @@ import {
   type AttendanceAnnualQuota,
   type AttendanceMonthlySummary,
   type DailyWorkHour,
-  type Employee,
   type LeaveType,
 } from '../types/attendance'
-import { normalizeEmployeePassword } from '../utils/employeePassword'
 import { normalizeEvidenceUrls, removeAttendanceEvidenceUrls } from '../utils/attendanceEvidence'
 import { ATTENDANCE_WORKFLOW_STATUS, PENDING_ATTENDANCE_STATUSES, isDeptHeadApprovedStatus } from '../utils/attendanceApprover'
 import {
@@ -620,107 +617,6 @@ export async function fetchApprovedAttendanceRequestsByMonth(
 
   if (error) throw error
   return (data ?? []).map((row) => mapAttendanceRequest(row as Record<string, unknown>))
-}
-
-// ─── 직원 목록 ─────────────────────────────────────────────────────────────────
-export async function fetchEmployees(): Promise<Employee[]> {
-  const { data, error } = await supabase
-    .from('employees')
-    .select('*')
-    .order('department')
-    .order('name')
-
-  if (error) throw error
-  return (data ?? []).map((row) => mapEmployee(row as Record<string, unknown>))
-}
-
-export async function fetchEmployeeCount(): Promise<number> {
-  const { count, error } = await supabase
-    .from('employees')
-    .select('*', { count: 'exact', head: true })
-
-  if (error) throw error
-  return count ?? 0
-}
-
-export interface EmployeeFormData {
-  employeeCode: string
-  name: string
-  department: string
-  assignedDepartment: string
-  remainingAnnualLeaveCount: number
-  hourlyWage: number
-  isFullTime: boolean
-  nationality: string
-  role: string
-  hireDate: string
-  homeLeaveStart: string
-  homeLeaveEnd: string
-  password: number
-}
-
-export async function createEmployee(data: EmployeeFormData): Promise<Employee> {
-  const { data: row, error } = await supabase
-    .from('employees')
-    .insert({
-      employee_code: data.employeeCode || null,
-      name: data.name,
-      department: data.department,
-      assigned_department: data.assignedDepartment,
-      remaining_annual_leave_count: data.remainingAnnualLeaveCount,
-      hourly_wage: data.hourlyWage,
-      is_full_time: data.isFullTime,
-      nationality: data.nationality,
-      role: data.role,
-      hire_date: data.hireDate || null,
-      home_leave_start: data.homeLeaveStart || null,
-      home_leave_end: data.homeLeaveEnd || null,
-      password: normalizeEmployeePassword(data.department, data.password),
-    })
-    .select()
-    .single()
-
-  if (error) throw error
-  return mapEmployee(row as Record<string, unknown>)
-}
-
-export async function assignEmployeeCodesBulk(
-  mappings: Array<{ id: number; employeeCode: string; name?: string }>,
-): Promise<void> {
-  for (const m of mappings) {
-    const patch: Record<string, unknown> = { employee_code: m.employeeCode }
-    if (m.name && m.name.trim()) patch.name = m.name.trim()
-    const { error } = await supabase.from('employees').update(patch).eq('id', m.id)
-    if (error) throw error
-  }
-}
-
-export async function updateEmployee(id: number, data: EmployeeFormData): Promise<void> {
-  const { error } = await supabase
-    .from('employees')
-    .update({
-      employee_code: data.employeeCode || null,
-      name: data.name,
-      department: data.department,
-      assigned_department: data.assignedDepartment,
-      remaining_annual_leave_count: data.remainingAnnualLeaveCount,
-      hourly_wage: data.hourlyWage,
-      is_full_time: data.isFullTime,
-      nationality: data.nationality,
-      role: data.role,
-      hire_date: data.hireDate || null,
-      home_leave_start: data.homeLeaveStart || null,
-      home_leave_end: data.homeLeaveEnd || null,
-      password: normalizeEmployeePassword(data.department, data.password),
-    })
-    .eq('id', id)
-
-  if (error) throw error
-}
-
-export async function deleteEmployee(id: number): Promise<void> {
-  const { error } = await supabase.from('employees').delete().eq('id', id)
-  if (error) throw error
 }
 
 // ─── 금일 작업시간 ─────────────────────────────────────────────────────────────

@@ -90,7 +90,11 @@ export function mapAttendanceRequest(raw: Record<string, unknown>): AttendanceRe
     daysCount: toNum(raw.days_count),
     reason: toStr(raw.reason),
     status: toStr(raw.status),
-    approvedBy: getDeptHeadApprovedByDisplay({ department, approvedBy: approvedByRaw }),
+    approvedBy: getDeptHeadApprovedByDisplay({
+      department,
+      approvedBy: approvedByRaw,
+      approvedAt: raw.approved_at != null ? toStr(raw.approved_at) : null,
+    }),
     approvedAt: raw.approved_at != null ? toStr(raw.approved_at) : null,
     rejectReason: raw.reject_reason != null ? toStr(raw.reject_reason) : null,
     signatureUrl: raw.signature_url != null ? toStr(raw.signature_url) : null,
@@ -131,45 +135,6 @@ export function createEmptyForm(): AttendanceFormState {
     daysCount: 1,
     reason: '병원',
     evidenceUrls: [],
-  }
-}
-
-// ─── 직원 ─────────────────────────────────────────────────────────────────────
-export interface Employee {
-  id: number
-  employeeCode: string
-  name: string
-  department: string
-  assignedDepartment: string
-  remainingAnnualLeaveCount: number
-  hourlyWage: number
-  isFullTime: boolean
-  nationality: string
-  role: string
-  hireDate: string | null
-  homeLeaveStart: string | null
-  homeLeaveEnd: string | null
-  password: number
-  createdAt: string
-}
-
-export function mapEmployee(raw: Record<string, unknown>): Employee {
-  return {
-    id: toNum(raw.id),
-    employeeCode: raw.employee_code != null ? toStr(raw.employee_code) : '',
-    name: toStr(raw.name),
-    department: toStr(raw.department),
-    assignedDepartment: toStr(raw.assigned_department),
-    remainingAnnualLeaveCount: toNum(raw.remaining_annual_leave_count),
-    hourlyWage: toNum(raw.hourly_wage),
-    isFullTime: Boolean(raw.is_full_time),
-    nationality: toStr(raw.nationality),
-    role: toStr(raw.role),
-    hireDate: raw.hire_date != null ? toStr(raw.hire_date) : null,
-    homeLeaveStart: raw.home_leave_start != null ? toStr(raw.home_leave_start) : null,
-    homeLeaveEnd: raw.home_leave_end != null ? toStr(raw.home_leave_end) : null,
-    password: toNum(raw.password),
-    createdAt: toStr(raw.created_at),
   }
 }
 

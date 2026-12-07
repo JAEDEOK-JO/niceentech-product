@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 const props = defineProps({
   label: { type: String, required: true },
+  description: { type: String, default: '' },
   members: { type: Array, required: true },
   profiles: { type: Array, required: true },
   saving: { type: Boolean, default: false },
@@ -30,7 +31,10 @@ function add(profile) {
 
 <template>
   <section class="grid gap-2">
-    <h2 class="text-sm font-extrabold text-slate-900">{{ label }}</h2>
+    <div>
+      <h2 class="text-sm font-extrabold text-slate-900">{{ label }}</h2>
+      <p v-if="description" class="mt-0.5 text-xs font-medium text-slate-500">{{ description }}</p>
+    </div>
     <div class="flex flex-wrap gap-2">
       <p v-if="members.length === 0" class="text-sm font-bold text-slate-400">없음</p>
       <button

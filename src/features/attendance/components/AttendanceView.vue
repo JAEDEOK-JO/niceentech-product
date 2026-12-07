@@ -6,13 +6,10 @@ import type {
   AttendanceFormState,
   AttendanceAnnualQuota,
   AttendanceDashboardStats,
-  Employee,
 } from '../types/attendance'
 import type { AttendancePerson } from '@/features/worker-management/people/attendancePerson'
-import type { EmployeeFormData } from '../services/attendance.service'
 import AttendanceFiltersComp from './AttendanceFilters.vue'
 import AttendanceForm from './AttendanceForm.vue'
-import AttendanceEmployeeList from './AttendanceEmployeeList.vue'
 import AttendanceSummaryBoard from './AttendanceSummaryBoard.vue'
 import AttendanceDetailModal from './AttendanceDetailModal.vue'
 import AttendanceRequestSignatureDialog from './AttendanceRequestSignatureDialog.vue'
@@ -31,7 +28,7 @@ import { isDeptHeadPending, isFinalApprovalPending, isGyeongyuPending } from '..
 import type { AttendanceStatusChangeValue } from '../utils/attendanceRequestStatus'
 import { formatLeaveDaysCountLabel, isHalfDayLeaveType, LEAVE_TYPE_ABSENCE, LEAVE_TYPE_HOME, LEAVE_TYPE_OUTING } from '../utils/attendanceLeaveType'
 
-type AdminTab = 'requests' | 'employees' | 'summary' | 'approval' | 'daepyo' | 'gyeongyu' | 'workhours' | 'signups' | 'notices'
+type AdminTab = 'requests' | 'summary' | 'approval' | 'daepyo' | 'gyeongyu' | 'workhours' | 'signups' | 'notices'
 type UserTab = 'download' | 'workhours'
 
 const props = defineProps<{
@@ -43,7 +40,6 @@ const props = defineProps<{
   heading?: string
   quota: AttendanceAnnualQuota | null
   stats: AttendanceDashboardStats
-  employees: Employee[]
   attendancePeople?: AttendancePerson[]
   workHoursEmployees?: AttendancePerson[]
   employeesLoading: boolean
@@ -115,10 +111,6 @@ const emit = defineEmits<{
   (e: 'gyeongyu', item: AttendanceRequest): void
   (e: 'signatureConfirm', blob: Blob): void
   (e: 'signatureCancel'): void
-  (e: 'createEmployee', data: EmployeeFormData): void
-  (e: 'updateEmployee', payload: { id: number; data: EmployeeFormData }): void
-  (e: 'deleteEmployee', id: number): void
-  (e: 'openFormForEmployee', employee: Employee): void
   (e: 'saveDailyWorkHours', records: { employeeId: string; endTime: string }[]): void
   (e: 'refreshDailyWorkHours'): void
   (e: 'deleteDailyWorkHour', payload: { workDate: string; employeeId: string }): void
@@ -173,7 +165,6 @@ const adminTabTitle: Record<AdminTab, string> = {
   gyeongyu: '경유 대기',
   daepyo: '최종승인 대기',
   summary: '근태요약',
-  employees: '직원 목록',
   workhours: '작업시간',
   signups: '뉴 직원목록',
   notices: '공지사항',
@@ -311,13 +302,6 @@ watch(
           @click="activeTab = 'summary'"
         >근태요약</button>
         <button
-          v-if="!scopedDepartments"
-          type="button"
-          class="rounded-lg px-3.5 py-2 text-sm font-bold transition-colors"
-          :class="tabBtnClass('employees')"
-          @click="activeTab = 'employees'"
-        >직원 목록</button>
-        <button
           type="button"
           class="rounded-lg px-3.5 py-2 text-sm font-bold transition-colors"
           :class="tabBtnClass('workhours')"
@@ -431,16 +415,6 @@ watch(
       <div v-if="isAdmin && activeTab === 'notices'" class="mx-auto max-w-3xl">
         <AdminNoticePanel :show-heading="false" header-register />
       </div>
-
-      <!-- ═══ 직원 목록 탭 (관리자) ═══ -->
-      <AttendanceEmployeeList
-        v-if="isAdmin && !scopedDepartments && activeTab === 'employees'"
-        :employees="employees"
-        :loading="employeesLoading"
-        @create="emit('createEmployee', $event)"
-        @update="emit('updateEmployee', $event)"
-        @delete="emit('deleteEmployee', $event)"
-      />
 
       <!-- ═══ 근태 분석 탭 (관리자) ═══ -->
       <AttendanceSummaryBoard

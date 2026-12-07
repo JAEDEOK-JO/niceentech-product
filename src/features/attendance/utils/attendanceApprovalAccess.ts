@@ -1,5 +1,6 @@
 import { capabilitiesReady, ownAttendanceScopes } from '@/features/access/userCapabilityStore'
 import { isSuperAdmin } from '@/utils/adminAccess'
+import { signerName } from './attendanceSignerStore'
 
 const DEPT_HEAD_NAME = '조재덕'
 const SCOPED_ATTENDANCE_ADMIN_ROLE = '관리자'
@@ -14,27 +15,26 @@ const SCOPED_ATTENDANCE_DEPARTMENTS: Record<string, readonly string[]> = {
   나사부: ['나사부'],
 }
 
-/** 연차계 문서 부서장 표시명 (승인 권한과 별개) */
-const DEPT_HEAD_DISPLAY_BY_DEPARTMENT: Record<string, string> = {
-  용접부: '김동완',
-  CNC: '김동완',
-  CNC부: '김동완',
-}
-
 export const ATTENDANCE_APPROVAL_DENIED_MESSAGE = '승인 권한이 없습니다.'
 
 const normalizeName = (value: string) => String(value ?? '').trim()
 
-export function getDeptHeadDisplayName(department: string): string {
-  return DEPT_HEAD_DISPLAY_BY_DEPARTMENT[normalizeName(department)] ?? DEPT_HEAD_NAME
+/** 연차계 문서 부서장 표시명 (승인 권한과 별개). 설정 → 결재 서명에서 바꾼다 */
+export function getDeptHeadDisplayName(department: string, at?: string | null): string {
+  return signerName('부서장', normalizeName(department), at) || DEPT_HEAD_NAME
+}
+
+/** 연차계 문서 경유 표시명 */
+export function getGyeongyuDisplayName(at?: string | null): string {
+  return signerName('경유', '', at)
 }
 
 /** 부서장 승인 표시명 (처리상태 등). DB approved_by와 무관하게 부서별 표시명 사용 */
 export function getDeptHeadApprovedByDisplay(
-  item: { department?: string | null; approvedBy?: string | null },
+  item: { department?: string | null; approvedBy?: string | null; approvedAt?: string | null },
 ): string | null {
   if (!normalizeName(item.approvedBy ?? '')) return null
-  return getDeptHeadDisplayName(item.department ?? '')
+  return getDeptHeadDisplayName(item.department ?? '', item.approvedAt)
 }
 
 export function getScopedAttendanceDepartments(

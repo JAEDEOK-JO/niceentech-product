@@ -4,6 +4,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useProfile } from '@/composables/useProfile'
 import ChatbotMemoryPanel from '@/features/chatbot/ChatbotMemoryPanel.vue'
 import UserCapabilitySettingsPanel from '@/features/settings/components/UserCapabilitySettingsPanel.vue'
+import AttendanceSignerSettingsPanel from '@/features/settings/components/AttendanceSignerSettingsPanel.vue'
 import EmployeeAccountRegisterPanel from '@/features/settings/components/EmployeeAccountRegisterPanel.vue'
 import EmployeeOptionSettingsPanel from '@/features/settings/components/EmployeeOptionSettingsPanel.vue'
 import InventoryMaterialSettingsPanel from '@/features/settings/components/InventoryMaterialSettingsPanel.vue'
@@ -46,7 +47,7 @@ watch(
 watch(
   isSuperAdmin,
   (v) => {
-    if (!v && (activePanel.value === 'chatbot-notes' || activePanel.value === 'user-capabilities')) {
+    if (!v && ['chatbot-notes', 'user-capabilities', 'attendance-signers'].includes(activePanel.value)) {
       activePanel.value = 'app-info'
     }
   },
@@ -146,6 +147,15 @@ const handleVirtualKeyboardToggle = async (event) => {
             @click="activePanel = 'user-capabilities'"
           >
             권한
+          </button>
+          <button
+            v-if="isSuperAdmin"
+            type="button"
+            class="rounded-xl px-4 py-3 text-left text-sm font-extrabold transition-colors"
+            :class="activePanel === 'attendance-signers' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'"
+            @click="activePanel = 'attendance-signers'"
+          >
+            결재 서명
           </button>
           <button
             v-if="isSuperAdmin"
@@ -256,6 +266,10 @@ const handleVirtualKeyboardToggle = async (event) => {
 
         <UserCapabilitySettingsPanel
           v-else-if="isSuperAdmin && activePanel === 'user-capabilities'"
+        />
+
+        <AttendanceSignerSettingsPanel
+          v-else-if="isSuperAdmin && activePanel === 'attendance-signers'"
         />
 
         <div v-else-if="isSuperAdmin && activePanel === 'chatbot-notes'" class="grid gap-5">

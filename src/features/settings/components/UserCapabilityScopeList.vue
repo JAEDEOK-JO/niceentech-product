@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ATTENDANCE_SCOPE_DEPARTMENTS } from '@/features/access/capabilityCatalog'
+import { ATTENDANCE_SCOPE_DEPARTMENTS, ATTENDANCE_SCOPE_DESCRIPTION } from '@/features/access/capabilityCatalog'
 
 const props = defineProps({
   members: { type: Array, required: true },
@@ -40,7 +40,10 @@ function open(profile) {
 
 <template>
   <section class="grid gap-2">
-    <h2 class="text-sm font-extrabold text-slate-900">근태 범위</h2>
+    <div>
+      <h2 class="text-sm font-extrabold text-slate-900">근태 범위</h2>
+      <p class="mt-0.5 text-xs font-medium text-slate-500">{{ ATTENDANCE_SCOPE_DESCRIPTION }}</p>
+    </div>
     <div v-for="profile in visibleMembers" :key="profile.id" class="grid gap-2 rounded-xl border border-slate-200 px-3 py-2">
       <p class="text-sm font-bold text-slate-900">
         {{ profile.name }}

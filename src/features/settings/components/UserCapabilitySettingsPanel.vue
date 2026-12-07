@@ -107,6 +107,7 @@ onMounted(() => {
         v-for="item in ASSIGN_CAPABILITIES"
         :key="item.key"
         :label="item.label"
+        :description="item.description"
         :members="membersFor(item.key)"
         :profiles="profiles"
         :saving="saving"

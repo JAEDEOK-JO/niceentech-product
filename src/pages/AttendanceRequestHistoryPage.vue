@@ -5,13 +5,14 @@ import AttendanceRequestHistoryView from '@/features/attendance/components/Atten
 import AttendanceDetailModal from '@/features/attendance/components/AttendanceDetailModal.vue'
 import {
   fetchEmployeeAttendanceRequests,
-  fetchEmployees,
   fetchSignatures,
   subscribeAttendanceRequests,
   unsubscribeAttendance,
   type SignatureInfo,
 } from '@/features/attendance/services/attendance.service'
-import type { AttendanceRequest, Employee } from '@/features/attendance/types/attendance'
+import type { AttendanceRequest } from '@/features/attendance/types/attendance'
+import type { AttendancePerson } from '@/features/worker-management/people/attendancePerson'
+import { fetchApprovedWorkerPeople } from '@/features/worker-management/people/approvedWorkerPeople'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,7 +21,7 @@ const userName = computed(() => String(route.query.name ?? '').trim())
 const department = computed(() => String(route.query.department ?? '').trim())
 
 const items = ref<AttendanceRequest[]>([])
-const employees = ref<Employee[]>([])
+const employees = ref<AttendancePerson[]>([])
 const loading = ref(false)
 const detailItem = ref<AttendanceRequest | null>(null)
 const detailSignatures = ref<SignatureInfo[]>([])
@@ -40,7 +41,7 @@ async function loadItems({ silent = false } = {}) {
 
 async function loadEmployees() {
   try {
-    employees.value = await fetchEmployees()
+    employees.value = await fetchApprovedWorkerPeople()
   } catch {
     employees.value = []
   }

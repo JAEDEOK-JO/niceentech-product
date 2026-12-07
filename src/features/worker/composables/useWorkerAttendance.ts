@@ -13,6 +13,7 @@ import {
 } from '@/features/attendance/types/attendance'
 import type { AttendancePerson } from '@/features/worker-management/people/attendancePerson'
 import { validateHomeLeaveForm } from '@/features/attendance/utils/homeLeavePolicy'
+import { fetchPersonDetails } from '@/features/worker-management/people/approvedWorkerPeople'
 
 function profilePerson(id: string, name: string, department: string, remainingDays: number): AttendancePerson {
   return {
@@ -77,7 +78,8 @@ export function useWorkerAttendance(source: {
         ? await fetchAnnualQuota(userId, new Date().getFullYear()).catch(() => null)
         : null
       quota.value = annual
-      employee.value = profilePerson(userId, name, department, annual?.remainingDays ?? 0)
+      const details = await fetchPersonDetails(userId).catch(() => null)
+      employee.value = { ...profilePerson(userId, name, department, annual?.remainingDays ?? 0), ...(details ?? {}) }
       const requestName = name
       const requestDepartment = department
       requests.value = requestName && requestDepartment

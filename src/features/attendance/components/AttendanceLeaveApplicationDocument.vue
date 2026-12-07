@@ -12,13 +12,12 @@ import {
   isFinalApprovalPending,
   isGyeongyuPending,
 } from '../utils/attendanceApprover'
-import { getDeptHeadDisplayName } from '../utils/attendanceApprovalAccess'
+import { getDeptHeadDisplayName, getGyeongyuDisplayName } from '../utils/attendanceApprovalAccess'
 import {
   formatLeaveDaysCountLabel,
   getLeaveApplicationDocumentTitle,
 } from '../utils/attendanceLeaveType'
 
-const GYEONGYU_DISPLAY_NAME = '이지형'
 const DAEPYO_PROFILE_NAME = '__daepyo__'
 const DAEPYO_DISPLAY_NAME = '이용필'
 
@@ -59,7 +58,7 @@ const managerDisplayName = computed(() => {
   return DEPARTMENT_MANAGER_BY_DEPARTMENT[department] ?? '쩌민튼'
 })
 
-const buseojangDisplayName = computed(() => getDeptHeadDisplayName(props.item.department))
+const buseojangDisplayName = computed(() => getDeptHeadDisplayName(props.item.department, props.item.approvedAt))
 
 const approvalSigners = computed(() => [
   { role: '담당', profileName: managerDisplayName.value, displayName: managerDisplayName.value },
@@ -157,7 +156,7 @@ const statusLabel = computed(() => {
             <td class="stamp-cell">
               <div v-if="item.gyeongyuBy" class="stamp-wrap">
                 <img :src="gyeongyuStampUrl" alt="경유 도장" class="stamp-img" />
-                <span class="stamp-name">{{ GYEONGYU_DISPLAY_NAME }}</span>
+                <span class="stamp-name">{{ getGyeongyuDisplayName(item.gyeongyuAt) }}</span>
               </div>
             </td>
           </tr>

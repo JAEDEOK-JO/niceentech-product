@@ -32,12 +32,8 @@ import {
   markAttendanceRequestsPrinted,
   fetchAnnualQuota,
   fetchDepartments,
-  fetchEmployees,
   fetchAllAnnualQuotas,
   fetchApprovedAttendanceRequestsByMonth,
-  createEmployee,
-  updateEmployee,
-  deleteEmployee,
   fetchSignatures,
   subscribeAttendanceRequests,
   unsubscribeAttendance,
@@ -45,7 +41,6 @@ import {
   upsertDailyWorkHoursBulk,
   deleteDailyWorkHour,
   fetchEmployeeHomeLeaveRequests,
-  type EmployeeFormData,
   type SignatureInfo,
 } from '@/features/attendance/services/attendance.service'
 import { useAttendanceNotifications } from '@/features/attendance/composables/useAttendanceNotifications'
@@ -56,7 +51,6 @@ import {
   type AttendanceFilters,
   type AttendanceAnnualQuota,
   type AttendanceDashboardStats,
-  type Employee,
   type DailyWorkHour,
 } from '@/features/attendance/types/attendance'
 import type { AttendancePerson } from '@/features/worker-management/people/attendancePerson'
@@ -167,7 +161,6 @@ const gyeongyuPendingCount = computed(() => pendingItems.value.filter(isGyeongyu
 const daepyoPendingCount = computed(() => pendingItems.value.filter(isFinalApprovalPending).length)
 
 // ─── 직원 목록 상태 ────────────────────────────────────────────────────────────
-const employees = ref<Employee[]>([])
 const attendancePeople = ref<AttendancePerson[]>([])
 const workHoursEmployees = ref<AttendancePerson[]>([])
 const scopedAttendancePeople = computed(() => {
@@ -427,13 +420,6 @@ async function loadMeta() {
 async function loadEmployees() {
   employeesLoading.value = true
   try {
-    const rows = await fetchEmployees()
-    const scope = scopedDepartments.value
-    employees.value = scope ? rows.filter((employee) => scope.includes(employee.department)) : rows
-  } catch {
-    employees.value = []
-  }
-  try {
     const year = new Date().getFullYear()
     const [people, quotas] = await Promise.all([
       fetchApprovedWorkerPeople(),
@@ -552,19 +538,6 @@ function openForm() {
   isReapplyForm.value = false
   editTargetId.value = null
   hideFormEmployeeSelector.value = false
-  formVisible.value = true
-}
-
-function openFormForEmployee(emp: Employee) {
-  formData.value = {
-    ...createEmptyForm(),
-    selectedDepartment: emp.department,
-    selectedEmployeeName: emp.name,
-  }
-  isEditForm.value = false
-  isReapplyForm.value = false
-  editTargetId.value = null
-  hideFormEmployeeSelector.value = true
   formVisible.value = true
 }
 
@@ -897,36 +870,6 @@ async function handleChangeStatus(payload: { item: AttendanceRequest; status: At
   }
 }
 
-// ─── 직원 CRUD ─────────────────────────────────────────────────────────────────
-async function handleCreateEmployee(data: EmployeeFormData) {
-  try {
-    await createEmployee(data)
-    showToast('직원이 등록되었습니다.')
-    await Promise.all([loadEmployees(), loadMeta()])
-  } catch {
-    showToast('등록 중 오류가 발생했습니다.', 'error')
-  }
-}
-
-async function handleUpdateEmployee(payload: { id: number; data: EmployeeFormData }) {
-  try {
-    await updateEmployee(payload.id, payload.data)
-    showToast('직원 정보가 수정되었습니다.')
-    await loadEmployees()
-  } catch {
-    showToast('수정 중 오류가 발생했습니다.', 'error')
-  }
-}
-
-async function handleDeleteEmployee(id: number) {
-  try {
-    await deleteEmployee(id)
-    showToast('직원이 삭제되었습니다.')
-    await Promise.all([loadEmployees(), loadMeta()])
-  } catch {
-    showToast('삭제 중 오류가 발생했습니다.', 'error')
-  }
-}
 </script>
 
 <template>
@@ -942,7 +885,6 @@ async function handleDeleteEmployee(id: number) {
     :scoped-departments="scopedDepartments"
     :quota="quota"
     :stats="stats"
-    :employees="employees"
     :attendance-people="scopedAttendancePeople"
     :work-hours-employees="workHoursEmployees"
     :employees-loading="employeesLoading"
@@ -1005,10 +947,6 @@ async function handleDeleteEmployee(id: number) {
     :detail-signatures="detailSignatures"
     @open-detail="openDetail"
     @close-detail="closeDetail"
-    @create-employee="handleCreateEmployee"
-    @update-employee="handleUpdateEmployee"
-    @delete-employee="handleDeleteEmployee"
-    @open-form-for-employee="openFormForEmployee"
     :today-work-date="dailyWorkDate"
     :daily-work-hours="dailyWorkHours"
     :daily-work-requests="dailyWorkRequests"
