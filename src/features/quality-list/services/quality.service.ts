@@ -66,50 +66,22 @@ function buildFullText(form: QualityFormState): string {
     .replace(/\s+/g, ' ')
 }
 
-const FIRST_LOT_ROUND = '1차'
-
-function emptyLotFields() {
+function clearedExpansionFields() {
   return {
-    lot_round: FIRST_LOT_ROUND,
+    lot_round: null,
     lot_nameH: null,
     lot_numH: null,
     lot_number_startH: 0,
     lot_number_endH: 0,
+    lot_numH2: null,
+    lot_nameH2: null,
+    lot_number_startH2: null,
+    lot_number_endH2: null,
   }
 }
 
-function hasLotExpansion(row: QualityListRow): boolean {
-  return (
-    Boolean(String(row.lotNameH ?? '').trim()) ||
-    Number(row.lotNumH) > 0 ||
-    Number(row.lotNumStartH) > 0
-  )
-}
-
-async function lotFieldsForTransfer(row: QualityListRow, newTestDate: string) {
-  if (!hasLotExpansion(row)) return emptyLotFields()
-
-  const firstRoundLots = await fetchLotInfos(newTestDate, FIRST_LOT_ROUND)
-  const withLotNum = firstRoundLots.filter((info) => Number(info.lotNum) > 0)
-  if (withLotNum.length === 0) return emptyLotFields()
-
-  const sameType = withLotNum.filter((info) => info.lotType === row.lotType)
-  const picked = (sameType.length > 0 ? sameType : withLotNum)[0]
-
-  return {
-    lot_round: FIRST_LOT_ROUND,
-    lot_nameH: picked.lotName || null,
-    lot_numH: Number(picked.lotNum),
-    lot_number_startH: Number(row.lotNumStartH) || 0,
-    lot_number_endH: Number(row.lotNumEndH) || 0,
-  }
-}
-
-function transferFullText(
-  row: QualityListRow,
-  lot: { lot_nameH: string | null; lot_numH: number | null },
-) {
-  return `${row.company} ${row.place} ${row.area} ${row.initial} ${lot.lot_nameH ?? ''} ${lot.lot_numH ?? ''} ${row.lotNameH2} ${row.lotNumH2}`
+function transferFullText(row: QualityListRow) {
+  return `${row.company} ${row.place} ${row.area} ${row.initial}`
     .trim()
     .replace(/\s+/g, ' ')
 }
@@ -340,12 +312,11 @@ export async function moveQualityItemDate(row: QualityListRow, newTestDate: stri
     throw new Error('같은 날짜로는 이동할 수 없습니다.')
   }
   const nextSort = await fetchNextSortValue(newTestDate)
-  const lotFields = await lotFieldsForTransfer(row, newTestDate)
   await updateQualityItem(row.id, {
     test_date: newTestDate,
     sort: nextSort,
-    ...lotFields,
-    full_text: transferFullText(row, lotFields),
+    ...clearedExpansionFields(),
+    full_text: transferFullText(row),
   })
 }
 
@@ -362,7 +333,6 @@ export async function copyQualityItem(row: QualityListRow, newTestDate: string) 
   }
 
   const totalH = totalFromForm(form)
-  const lotFields = await lotFieldsForTransfer(row, newTestDate)
   const payload: Record<string, unknown> = {
     company_id: companyId,
     company: form.company,
@@ -376,13 +346,9 @@ export async function copyQualityItem(row: QualityListRow, newTestDate: string) 
     lot_ksd_num: form.lotKsdNum,
     totalH,
     print: MAIN_FIELDS.some((field) => Number(form[field]) !== 0),
-    full_text: transferFullText(row, lotFields),
+    full_text: transferFullText(row),
     sort: await fetchNextSortValue(newTestDate),
-    ...lotFields,
-    lot_numH2: row.lotNumH2 || null,
-    lot_nameH2: row.lotNameH2 || null,
-    lot_number_startH2: row.lotNumStartH2 || null,
-    lot_number_endH2: row.lotNumEndH2 || null,
+    ...clearedExpansionFields(),
   }
 
   for (const key of ALL_COUNT_FIELDS) {
