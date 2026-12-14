@@ -11,13 +11,15 @@ const PAPER_MM: Record<string, { width: number; height: number }> = {
 // QualityListPrintTemplate.vue 인쇄 스타일과 맞춘 높이(px)
 const TITLE_ROW_PX = 26
 const HEADER_ROW_PX = 31
-const BODY_ROW_PX = 35
+const MIN_BODY_ROW_PX = 34
 const SAFETY_PX = 10
 const MM_TO_PX = 96 / 25.4
+const ROWS_PER_PAGE = 15
 
 export interface QualityListPageSizes {
   first: number
   next: number
+  rowHeight: number
 }
 
 export interface QualityListPageOptions {
@@ -34,8 +36,8 @@ export function qualityListPageSizes(options: QualityListPageOptions = {}): Qual
   const margin = options.marginMm ?? 6
   const scale = options.applyScale ? Math.max(0.1, Number(options.scaleFactor ?? 100) / 100) : 1
   const usable = ((paperHeight - margin * 2) * MM_TO_PX) / scale - HEADER_ROW_PX - SAFETY_PX
-  const rows = (height: number) => Math.max(1, Math.floor(height / BODY_ROW_PX))
-  return { first: rows(usable - TITLE_ROW_PX), next: rows(usable) }
+  const rowHeight = Math.max(MIN_BODY_ROW_PX, Math.floor((usable - TITLE_ROW_PX) / ROWS_PER_PAGE))
+  return { first: ROWS_PER_PAGE, next: ROWS_PER_PAGE, rowHeight }
 }
 
 export function chunkQualityListPages<T>(items: T[], sizes: QualityListPageSizes): T[][] {

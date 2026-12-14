@@ -29,7 +29,11 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
 </script>
 
 <template>
-  <section class="quality-list-print" :class="{ 'is-print-active': active }">
+  <section
+    class="quality-list-print"
+    :class="{ 'is-print-active': active }"
+    :style="{ '--quality-print-row-height': `${pageSizes.rowHeight}px` }"
+  >
     <div
       v-for="(page, pageIndex) in pages"
       :key="pageIndex"
@@ -240,14 +244,16 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
   }
 
   .quality-print-table tbody tr {
-    height: 34px;
+    height: var(--quality-print-row-height, 34px);
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
   .quality-print-table tbody td {
-    height: 34px;
-    max-height: 34px;
+    height: var(--quality-print-row-height, 34px);
+    max-height: var(--quality-print-row-height, 34px);
+    padding-top: 3px;
+    padding-bottom: 3px;
     overflow: hidden;
   }
 
@@ -257,12 +263,12 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
 
   .quality-print-n,
   .quality-print-total {
-    padding: 0 4px !important;
+    padding: 3px 4px !important;
     font-weight: 800;
   }
 
   .quality-print-initial {
-    padding: 2px !important;
+    padding: 3px 2px !important;
     color: #334155;
     font-size: 12px;
     font-weight: 700;
@@ -281,7 +287,7 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
   }
 
   .quality-print-place {
-    padding: 0 4px !important;
+    padding: 3px 4px !important;
     color: #0f172a;
     font-size: 12px;
     font-weight: 700;
@@ -315,7 +321,7 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
   }
 
   .quality-print-lot {
-    padding: 0 8px !important;
+    padding: 3px 8px !important;
     white-space: nowrap;
     overflow: visible;
   }
@@ -367,7 +373,7 @@ function quantity(item: QualityListRow, key: keyof QualityListRow) {
 
   .quality-print-count {
     display: flex;
-    height: 34px;
+    height: calc(var(--quality-print-row-height, 34px) - 7px);
     flex-direction: column;
     align-items: center;
     justify-content: center;
