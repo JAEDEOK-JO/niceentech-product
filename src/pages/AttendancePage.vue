@@ -636,16 +636,20 @@ async function submitForm() {
 
 async function handleSignatureConfirm(blob: Blob) {
   signatureRequestVisible.value = false
+  const person = attendancePeople.value.find(
+    (item) =>
+      item.name === formData.value.selectedEmployeeName &&
+      item.department === formData.value.selectedDepartment,
+  )
+  if (!person?.id) {
+    showToast('직원 계정을 찾지 못했습니다.', 'error')
+    return
+  }
   formLoading.value = true
   try {
-    const person = attendancePeople.value.find(
-      (item) =>
-        item.name === formData.value.selectedEmployeeName &&
-        item.department === formData.value.selectedDepartment,
-    )
     await createAttendanceRequest(
       formData.value,
-      person?.id || currentUserId.value,
+      person.id,
       formData.value.selectedEmployeeName,
       formData.value.selectedDepartment,
       blob,

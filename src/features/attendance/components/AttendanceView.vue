@@ -355,6 +355,14 @@ watch(
         <div class="flex shrink-0 items-center gap-2 self-center">
           <div id="attendance-notice-register" class="md:hidden"></div>
           <button
+            v-if="isSuperAdmin && showRequestStats"
+            type="button"
+            class="shrink-0 rounded-xl bg-slate-900 px-5 py-3 text-base font-extrabold text-white shadow-sm hover:bg-slate-700 print:hidden"
+            @click="emit('openForm')"
+          >
+            휴가 신청
+          </button>
+          <button
             type="button"
             class="shrink-0 rounded-xl bg-blue-600 px-5 py-3 text-base font-extrabold text-white shadow-sm hover:bg-blue-500 print:hidden"
             :class="isAdmin && activeTab === 'notices' ? 'max-md:hidden' : ''"
