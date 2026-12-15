@@ -37,7 +37,7 @@ export const resolveElectronMargins = (margin = '8mm') => {
   }
 }
 
-const applyPrintPageStyle = ({ margin = '8mm' } = {}) => {
+const applyPrintPageStyle = ({ margin = '8mm', size = '' } = {}) => {
   const styleId = 'niceentech-dynamic-print-page'
   let style = document.getElementById(styleId)
   if (!style) {
@@ -49,6 +49,7 @@ const applyPrintPageStyle = ({ margin = '8mm' } = {}) => {
   style.textContent = `
 @media print {
   @page {
+    ${size ? `size: ${size};` : ''}
     margin: ${margin};
   }
 }`
@@ -76,7 +77,11 @@ export const printCurrentPage = async (isPrinting, options = {}, pageOptions = {
   }
 
   const margin = pageOptions.margin ?? '8mm'
-  applyPrintPageStyle({ margin })
+  // 웹에서는 인쇄 설정의 용지·방향을 @page로 넘겨야 브라우저 인쇄창에 반영된다.
+  const size = pageOptions.cssPageSize && !window.electronAPI?.printReport
+    ? `${printOptions.pageSize} ${printOptions.landscape === false ? 'portrait' : 'landscape'}`
+    : ''
+  applyPrintPageStyle({ margin, size })
   const margins = pageOptions.margins ?? resolveElectronMargins(margin)
   isPrinting.value = true
   await nextTick()

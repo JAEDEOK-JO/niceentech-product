@@ -109,7 +109,7 @@ const printTotal = computed(() =>
 
 const mainPipePages = computed(() => chunkMainPipePages(mainPipeCards.value))
 const branchPipePages = computed(() => chunkBranchPipePages(branchPipeItems.value))
-const LIST_PRINT_MARGIN_MM = 6
+const LIST_PRINT_MARGIN_MM = 10
 function listPageSizesFor(options: QualityListPageOptions = {}) {
   return qualityListPageSizes({
     ...DEFAULT_PRINT_OPTIONS,
@@ -541,7 +541,7 @@ async function handleBranchPipePrint() {
 async function printQualityListPage(options: QualityListPageOptions = {}) {
   isPrintSettingsOpen.value = false
   if (printMode.value === 'list') listPageSizes.value = listPageSizesFor(options)
-  await printCurrentPage(isPrinting, options, { margin: printMargin.value })
+  await printCurrentPage(isPrinting, options, { margin: printMargin.value, cssPageSize: printMode.value === 'list' })
 }
 
 onMounted(() => {
