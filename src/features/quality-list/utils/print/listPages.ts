@@ -27,14 +27,13 @@ export interface QualityListPageOptions {
   landscape?: boolean
   scaleFactor?: number
   marginMm?: number
-  applyScale?: boolean
 }
 
 export function qualityListPageSizes(options: QualityListPageOptions = {}): QualityListPageSizes {
   const paper = PAPER_MM[options.pageSize ?? 'A4'] ?? PAPER_MM.A4
   const paperHeight = options.landscape === false ? paper.height : paper.width
   const margin = options.marginMm ?? 6
-  const scale = options.applyScale ? Math.max(0.1, Number(options.scaleFactor ?? 100) / 100) : 1
+  const scale = Math.max(0.1, Number(options.scaleFactor ?? 100) / 100)
   const usable = ((paperHeight - margin * 2) * MM_TO_PX) / scale - HEADER_ROW_PX - SAFETY_PX
   const rowHeight = Math.max(MIN_BODY_ROW_PX, Math.floor((usable - TITLE_ROW_PX) / ROWS_PER_PAGE))
   return { first: ROWS_PER_PAGE, next: ROWS_PER_PAGE, rowHeight }

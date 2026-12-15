@@ -115,7 +115,6 @@ function listPageSizesFor(options: QualityListPageOptions = {}) {
     ...DEFAULT_PRINT_OPTIONS,
     ...options,
     marginMm: LIST_PRINT_MARGIN_MM,
-    applyScale: Boolean(window.electronAPI?.printReport),
   })
 }
 const listPageSizes = ref(listPageSizesFor())
